@@ -1,0 +1,196 @@
+# Advisory probes for capabilities that are not yet generally available. Not scored. Promote an entry into dafm/criteria_registry.py and dafm_config/criteria_tags.yaml once its launch is GA and detection logic exists.
+U1:
+  pillar: P1
+  name: Operational stores in catalog discovery
+  question: Do operational databases and search stores appear in the same searchable catalog agents use, with consistent metadata?
+  services: [glue]
+  vectors: [interoperable, relevance]
+  tension: coverage_vs_precision
+  cost: low
+  operational_overhead: low
+  severity: medium
+  compliance: []
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: Glue Data Catalog discovery for AWS services
+  note: ''
+U2:
+  pillar: P1
+  name: Third-party catalog discovery
+  question: Can agents discover assets held in third-party catalogs from one catalog, without copying data?
+  services: [glue]
+  vectors: [interoperable, open_framework]
+  tension: portable_vs_maturity
+  cost: medium
+  operational_overhead: medium
+  severity: medium
+  compliance: []
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: Glue Data Catalog discovery for third-party catalogs
+  note: ''
+U3:
+  pillar: P1
+  name: DuckDB path on governed data
+  question: Does any DuckDB query path (an Athena engine, a Redshift extension, or EMR) read catalog-governed data under the same per-user permissions, rather than exported copies?
+  services: [athena, redshift]
+  vectors: [open_framework, interoperable, fine_grained_access_control]
+  tension: portable_vs_maturity
+  cost: medium
+  operational_overhead: low
+  severity: medium
+  compliance: [SOC2]
+  launch_status: unreleased
+  launch_date: '2026-12-01'
+  source_launch: Athena DuckDB engine; Redshift extension for DuckDB; DuckDB on EMR pre-announcement (2026-12-02)
+  note: EMR path is a pre-announcement, not yet available
+U4:
+  pillar: P1
+  name: Database and warehouse metadata in catalog
+  question: Are database and warehouse schemas discoverable in the catalog alongside lake tables?
+  services: [glue, redshift]
+  vectors: [interoperable, relevance]
+  tension: coverage_vs_precision
+  cost: low
+  operational_overhead: low
+  severity: medium
+  compliance: []
+  launch_status: preview
+  launch_date: '2026-11-29'
+  source_launch: Glue Data Catalog database discovery (preview); Glue Data Catalog support for Redshift
+  note: ''
+U5:
+  pillar: P2
+  name: Semantic catalog search
+  question: Can users and agents find data by meaning, using business descriptions and plain-language search, rather than exact table names?
+  services: [glue]
+  vectors: [relevance, ai_only]
+  tension: coverage_vs_precision
+  cost: low
+  operational_overhead: medium
+  severity: high
+  compliance: []
+  launch_status: preview
+  launch_date: '2026-12-02'
+  source_launch: Glue Data Catalog semantic context and search
+  note: Expected to reach GA on 2026-12-02; the launch tracker lists the announcement on 2026-11-29
+U6:
+  pillar: P2
+  name: Business context service for agents
+  question: Do agents get the business definitions, metadata, and relationships for the data from a managed context service, rather than prompt text?
+  services: []
+  vectors: [relevance, ai_only]
+  tension: coverage_vs_precision
+  cost: medium
+  operational_overhead: medium
+  severity: high
+  compliance: []
+  launch_status: beta
+  launch_date: '2026-12-02'
+  source_launch: AWS Context
+  note: Expected to reach preview on 2026-12-02
+U7:
+  pillar: P2
+  name: Vector search shares catalog context
+  question: Does vector retrieval use the same business context and metadata as the catalog?
+  services: [opensearch, glue]
+  vectors: [relevance, ai_only]
+  tension: coverage_vs_precision
+  cost: medium
+  operational_overhead: medium
+  severity: medium
+  compliance: []
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: OpenSearch Service integration with Glue Data Catalog and AWS Context
+  note: ''
+U8:
+  pillar: P3
+  name: Lineage in the catalog
+  question: Is lineage stored in the catalog that agents query, rather than in a separate tool?
+  services: [glue]
+  vectors: [reliable, governance]
+  tension: trust_vs_velocity
+  cost: low
+  operational_overhead: low
+  severity: high
+  compliance: [SOC2, ISO_27001, EU_AI_ACT]
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: Glue Data Catalog lineage
+  note: ''
+U9:
+  pillar: P5
+  name: End-user identity through engines
+  question: Do ETL, Spark, and warehouse jobs run as the user who started them, so access control and audit records see the person rather than a shared job role?
+  services: [glue, redshift]
+  vectors: [fine_grained_access_control, governance]
+  tension: centralization_vs_federation
+  cost: medium
+  operational_overhead: medium
+  severity: high
+  compliance: [SOC2, HIPAA, FINRA, GDPR]
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: Trusted identity propagation and trusted identity context for Glue, EMR, and Redshift
+  note: ''
+U10:
+  pillar: P5
+  name: Federated users audited individually
+  question: Are IAM-federated users granted and audited as individuals, not only as the role they assume?
+  services: [lakeformation, iam]
+  vectors: [fine_grained_access_control, governance, reliable]
+  tension: centralization_vs_federation
+  cost: low
+  operational_overhead: low
+  severity: high
+  compliance: [SOC2, HIPAA, FINRA]
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: Trusted identity context for IAM-federated identities in Lake Formation
+  note: ''
+U11:
+  pillar: P6
+  name: Engine usage as queryable tables
+  question: Can workload usage and adoption be queried as system tables, per workload and per user?
+  services: [sagemaker]
+  vectors: [governance, reliable]
+  tension: centralization_vs_federation
+  cost: low
+  operational_overhead: low
+  severity: medium
+  compliance: []
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: EMR system tables for Spark workloads; SageMaker Unified Studio platform observability and analytics data apps
+  note: ''
+U12:
+  pillar: P7
+  name: Streams cataloged with batch
+  question: Are streaming sources discoverable in the same catalog as batch tables?
+  services: [glue, kinesis, msk]
+  vectors: [current, interoperable, relevance]
+  tension: freshness_vs_cost
+  cost: low
+  operational_overhead: low
+  severity: medium
+  compliance: []
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: Glue Data Catalog streaming integration for MSK, Kinesis Data Streams, and Firehose
+  note: ''
+U13:
+  pillar: P7
+  name: Row-level append to Iceberg tables
+  question: Can operational events land in governed Iceberg tables row by row, without a batch pipeline?
+  services: [s3]
+  vectors: [current, open_framework]
+  tension: freshness_vs_cost
+  cost: low
+  operational_overhead: low
+  severity: medium
+  compliance: []
+  launch_status: unreleased
+  launch_date: '2026-11-29'
+  source_launch: S3 Tables PutRows append
+  note: ''

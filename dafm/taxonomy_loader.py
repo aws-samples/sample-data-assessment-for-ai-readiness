@@ -103,3 +103,36 @@ def get_pillar_tags(pillar_code: str) -> dict:
         return pillars[pillar_code]
     # Be lenient about casing (e.g. "p1" -> "P1").
     return pillars.get(str(pillar_code).upper(), {})
+
+
+def _upcoming_probe_paths() -> list[Path]:
+    """Candidate locations for ``upcoming_probes.yaml`` in priority order."""
+    return [
+        Path("dafm_config/upcoming_probes.yaml"),
+        Path(__file__).resolve().parent.parent
+        / "dafm_config"
+        / "upcoming_probes.yaml",
+    ]
+
+
+def load_upcoming_probes() -> dict:
+    """Load advisory probes for capabilities that are not yet generally available.
+
+    These entries are not scored and are not part of ``CRITERIA_REGISTRY``.
+    Nothing in scoring or the collector calls this function.
+
+    Returns:
+        A dict keyed by probe id (``"U1"``, ``"U2"``, ...), or an empty dict if
+        the file is missing, unreadable, or PyYAML is not installed.
+    """
+    path = next((p for p in _upcoming_probe_paths() if p.exists()), None)
+    if path is None:
+        return {}
+    try:
+        import yaml
+
+        with open(path, "r", encoding="utf-8") as f:
+            data = yaml.safe_load(f)
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}

@@ -1,0 +1,62 @@
+"""Conformance tests for advisory (not yet GA) probes in
+dafm_config/upcoming_probes.yaml. These probes are not scored and must not
+enter CRITERIA_REGISTRY until promoted."""
+
+from datetime import date
+
+from dafm.criteria_registry import CRITERIA_REGISTRY, PILLAR_NAMES
+from dafm.taxonomy_loader import load_taxonomy, load_upcoming_probes
+
+REQUIRED_FIELDS = {
+    "pillar", "name", "question", "services", "vectors", "tension", "cost",
+    "operational_overhead", "severity", "compliance", "launch_status",
+    "launch_date", "source_launch", "note",
+}
+LEVELS = {"low", "medium", "high"}
+LAUNCH_STATUSES = {"unreleased", "beta", "preview", "ga"}
+EXPECTED_REGISTRY_SIZE = 142
+
+
+def test_probes_load():
+    assert len(load_upcoming_probes()) == 13
+
+
+def test_every_entry_has_all_fields():
+    for key, entry in load_upcoming_probes().items():
+        assert set(entry) == REQUIRED_FIELDS, key
+
+
+def test_values_are_in_taxonomy_sets():
+    taxonomy = load_taxonomy()
+    vectors = set(taxonomy["readiness_vectors"])
+    tensions = set(taxonomy["tensions"])
+    frameworks = set(taxonomy["compliance_frameworks"]["catalog"])
+    for key, e in load_upcoming_probes().items():
+        assert e["pillar"] in PILLAR_NAMES, key
+        assert e["vectors"] and set(e["vectors"]) <= vectors, key
+        assert e["tension"] in tensions, key
+        assert set(e["compliance"]) <= frameworks, key
+        assert e["cost"] in LEVELS, key
+        assert e["operational_overhead"] in LEVELS, key
+        assert e["severity"] in LEVELS, key
+
+
+def test_launch_status_and_date():
+    for key, e in load_upcoming_probes().items():
+        assert e["launch_status"] in LAUNCH_STATUSES, key
+        assert isinstance(e["launch_date"], str), key
+        date.fromisoformat(e["launch_date"])
+
+
+def test_no_entry_is_ga():
+    ga = [k for k, e in load_upcoming_probes().items() if e["launch_status"] == "ga"]
+    assert ga == [], f"promote GA entries into the registry: {ga}"
+
+
+def test_ids_do_not_collide_with_registry_keys():
+    registry_keys = {f"{c.pillar}.{c.index}" for c in CRITERIA_REGISTRY}
+    assert set(load_upcoming_probes()).isdisjoint(registry_keys)
+
+
+def test_registry_size_unchanged():
+    assert len(CRITERIA_REGISTRY) == EXPECTED_REGISTRY_SIZE
