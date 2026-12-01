@@ -333,14 +333,6 @@ P2.18:
   operational_overhead: medium
   severity: high
   compliance: []
-P2.19:
-  name: "Managed context service for agents"
-  vectors: [relevance, ai_only]
-  tension: coverage_vs_precision
-  cost: medium
-  operational_overhead: medium
-  severity: high
-  compliance: []
 # P3
 P3.1:
   name: "Source-to-consumption lineage"

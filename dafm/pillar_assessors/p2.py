@@ -1,5 +1,5 @@
 """
-DAFM Pillar 2: Semantic Context & Retrieval (19 criteria)
+DAFM Pillar 2: Semantic Context & Retrieval (18 criteria)
 """
 from dafm.pillar_assessors._common import (
     call_failed, get_catalog_discovery, get_client, make_criterion, safe_call,
@@ -166,35 +166,4 @@ def assess_p2(region):
                 "Business context and search is OPTED_IN but SearchAssets returned no assets",
                 65))
 
-    # P2.19 - Managed context service for agents (AWS Context). PASS if the account
-    # has at least one agent context. The list call can return empty pages with a
-    # next token, so keep paging (bounded) until an item or the end is reached.
-    name19 = "Managed context service for agents"
-    context = get_client("context", region)
-    contexts, err = [], None
-    token = None
-    for _ in range(_MAX_PAGES):
-        kwargs = {"nextToken": token} if token else {}
-        page = safe_call(lambda: context.list_agent_contexts(**kwargs))
-        if call_failed(page):
-            err = page
-            break
-        contexts = page.get("items", [])
-        token = page.get("nextToken")
-        if contexts or not token:
-            break
-    else:
-        err = {"_code": "PageLimitReached"}
-    if err is not None:
-        criteria.append(make_criterion(19, name19, False,
-            f"context ListAgentContexts failed: {err.get('_code', 'unknown')}",
-            30, undetermined=True))
-    elif contexts:
-        statuses = sorted({c.get("status", "unknown") for c in contexts})
-        criteria.append(make_criterion(19, name19, True,
-            f"At least one agent context exists (status: {', '.join(statuses)})", 80))
-    else:
-        criteria.append(make_criterion(19, name19, False,
-            "No agent contexts found in the account", 80))
-
-    return {"code": "P2", "name": "Semantic Context & Retrieval", "total": 19, "criteria": criteria}
+    return {"code": "P2", "name": "Semantic Context & Retrieval", "total": 18, "criteria": criteria}

@@ -2,7 +2,7 @@
 DAFM Relevance Engine: regional availability rule.
 
 Some capabilities only run in certain AWS Regions. ``dafm_config/regional_availability.yaml``
-maps a criterion key (``"P2.19"``) to the Regions where its capability runs. If the
+maps a criterion key (for example ``"P7.16"``) to the Regions where its capability runs. If the
 assessed Region is not in that list, the criterion is not applicable there.
 
 The loader follows the same path-resolution style as ``dafm.taxonomy_loader``

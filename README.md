@@ -427,7 +427,7 @@ python3 -m pytest tests/ --cov=dafm --cov-report=term-missing
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.10+
 - boto3 (pinned — see `pyproject.toml`)
 - PyYAML (pinned — see `pyproject.toml`)
 - pytest + hypothesis (test extras)

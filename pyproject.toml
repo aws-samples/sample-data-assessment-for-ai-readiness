@@ -2,7 +2,7 @@
 name = "dafm-assessment"
 version = "2.3.0"
 description = "DAFM Assessment Workbench — AWS data estate readiness scoring for agentic AI"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     # Pinned to exact versions to reduce supply-chain risk (see docs/DAFM_Threat_Model.md, T6/WI-3).
     # Bump deliberately and re-test; do not use open ranges.

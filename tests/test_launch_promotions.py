@@ -15,13 +15,12 @@ from dafm.relevance_engine import regional
 from dafm.relevance_engine.regional import regional_exclusion_reason
 
 ROOT = Path(__file__).resolve().parent.parent
-NEW_KEYS = ["P1.22", "P1.23", "P2.18", "P2.19", "P5.18", "P7.16"]
+NEW_KEYS = ["P1.22", "P1.23", "P2.18", "P5.18", "P7.16"]
 
 EXPECTED_TAGS = {
     "P1.22": (["interoperable", "relevance"], "coverage_vs_precision", "low", "low", "medium", []),
     "P1.23": (["interoperable", "open_framework"], "portable_vs_maturity", "medium", "medium", "medium", []),
     "P2.18": (["relevance", "ai_only"], "coverage_vs_precision", "low", "medium", "high", []),
-    "P2.19": (["relevance", "ai_only"], "coverage_vs_precision", "medium", "medium", "high", []),
     "P5.18": (["fine_grained_access_control", "governance"], "centralization_vs_federation",
               "medium", "medium", "high", ["SOC2", "HIPAA", "FINRA", "GDPR"]),
     "P7.16": (["current", "interoperable", "open_framework"], "freshness_vs_cost",
@@ -76,12 +75,14 @@ class TestNewCriteriaExist:
             vectors, tension, cost, overhead, severity, compliance)
 
     def test_service_lists(self):
-        assert get_criterion("P2", 19).services == []
         assert get_criterion("P5", 18).services == ["lakeformation", "iam", "glue", "redshift"]
         assert get_criterion("P7", 16).services == ["rds"]
 
-    def test_total_is_original_plus_six(self):
-        assert len(CRITERIA_REGISTRY) == 142 + 6
+    def test_total_is_original_plus_five(self):
+        assert len(CRITERIA_REGISTRY) == 142 + 5
+
+    def test_p2_19_is_not_a_scored_criterion(self):
+        assert get_criterion("P2", 19) is None
 
     def test_tag_file_entries_exist_for_new_keys(self):
         tags = yaml.safe_load((ROOT / "dafm_config" / "criteria_tags.yaml").read_text())
@@ -96,7 +97,6 @@ class TestSdkOperationsExist:
         ("glue", "GetGlueIdentityCenterConfiguration"),
         ("lakeformation", "DescribeLakeFormationIdentityCenterConfiguration"),
         ("rds", "DescribeDBClusters"),
-        ("context", "ListAgentContexts"),
         ("glue", "GetCatalogDiscovery"),
         ("glue", "SearchAssets"),
         ("athena", "ListSystemTableStatuses"),
@@ -128,8 +128,7 @@ class TestAccessDeniedIsUndetermined:
             monkeypatch.setattr(module, "get_client", lambda svc, region: _Stub())
         r1, r2 = p1.assess_p1("us-east-1"), p2.assess_p2("us-east-1")
         for result, index, operation in ((r1, 22, "GetCatalogDiscovery"),
-                                         (r2, 18, "GetCatalogDiscovery"),
-                                         (r2, 19, "ListAgentContexts")):
+                                         (r2, 18, "GetCatalogDiscovery")):
             c = _by_index(result, index)
             assert c["undetermined"] is True
             text = c["evidence"]["description"]
@@ -197,43 +196,67 @@ class TestUndeterminedReachesResults:
 
 
 class TestRegionalRule:
+    """The regional rule mechanism, exercised with an inline mapping.
+
+    No shipped criterion is Region-restricted, so the tests write a temporary
+    mapping file and point the loader at it. P7.16 stands in as the restricted
+    criterion.
+    """
+
+    KEY = ("P7", 16)
+
+    @pytest.fixture
+    def region_map(self, monkeypatch, tmp_path):
+        path = tmp_path / "regional_availability.yaml"
+        path.write_text(yaml.safe_dump({"P7.16": ["us-east-1", "us-west-2"]}))
+        monkeypatch.setattr(regional, "_candidate_paths", lambda: [path])
+        regional.load_regional_availability.cache_clear()
+        yield
+        regional.load_regional_availability.cache_clear()
+
     def _config(self):
         return RelevanceConfig(services={}, criteria_relevance={}, generated_at="2026-12-01")
 
-    def test_p2_19_not_applicable_outside_listed_regions(self):
-        results = collector._run_config_mode(self._config(), "ap-south-1")
-        r = next(x for x in results if (x.pillar, x.index) == ("P2", 19))
+    def _pick(self, results):
+        return next(x for x in results if (x.pillar, x.index) == self.KEY)
+
+    def test_not_applicable_outside_listed_regions(self, region_map):
+        r = self._pick(collector._run_config_mode(self._config(), "ap-south-1"))
         assert r.relevance_status == RelevanceStatus.NOT_APPLICABLE
         assert r.exclusion_reason == "capability not available in ap-south-1"
 
-    @pytest.mark.parametrize("region", ["us-east-1", "us-west-2", "eu-west-1"])
-    def test_p2_19_relevant_inside_listed_regions(self, region):
-        results = collector._run_config_mode(self._config(), region)
-        r = next(x for x in results if (x.pillar, x.index) == ("P2", 19))
+    @pytest.mark.parametrize("region", ["us-east-1", "us-west-2"])
+    def test_relevant_inside_listed_regions(self, region_map, region):
+        r = self._pick(collector._run_config_mode(self._config(), region))
         assert r.relevance_status == RelevanceStatus.RELEVANT
 
-    def test_full_pipeline_applies_rule(self, monkeypatch):
+    def test_full_pipeline_applies_rule(self, region_map, monkeypatch):
         monkeypatch.setattr(collector, "run_probes", lambda region, profile_name=None: [])
         monkeypatch.setattr("dafm.pillar_assessors.run_pillar_assessors",
                             lambda region, profile_name=None: {})
-        results = collector._run_full_pipeline("ap-south-1")
-        r = next(x for x in results if (x.pillar, x.index) == ("P2", 19))
+        r = self._pick(collector._run_full_pipeline("ap-south-1"))
         assert r.relevance_status == RelevanceStatus.NOT_APPLICABLE
 
-    def test_criteria_without_entry_are_unaffected(self):
+    def test_criteria_without_entry_are_unaffected(self, region_map):
         assert regional_exclusion_reason("P1.1", "ap-south-1") is None
         results = collector._run_config_mode(self._config(), "ap-south-1")
-        others = [x for x in results if (x.pillar, x.index) != ("P2", 19)]
+        others = [x for x in results if (x.pillar, x.index) != self.KEY]
         assert all(x.relevance_status == RelevanceStatus.RELEVANT for x in others)
 
-    def test_no_region_means_no_exclusion(self):
-        assert regional_exclusion_reason("P2.19", None) is None
+    def test_no_region_means_no_exclusion(self, region_map):
+        assert regional_exclusion_reason("P7.16", None) is None
 
     def test_missing_file_fails_soft(self, monkeypatch):
         monkeypatch.setattr(regional, "_candidate_paths", lambda: [Path("/nonexistent/x.yaml")])
         regional.load_regional_availability.cache_clear()
         try:
             assert regional.load_regional_availability() == {}
-            assert regional_exclusion_reason("P2.19", "ap-south-1") is None
+            assert regional_exclusion_reason("P7.16", "ap-south-1") is None
         finally:
             regional.load_regional_availability.cache_clear()
+
+    def test_shipped_file_is_a_valid_empty_mapping(self):
+        data = yaml.safe_load((ROOT / "dafm_config" / "regional_availability.yaml").read_text())
+        assert data == {}
+        regional.load_regional_availability.cache_clear()
+        assert regional.load_regional_availability() == {}

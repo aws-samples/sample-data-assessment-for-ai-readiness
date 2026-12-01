@@ -1,4 +1,5 @@
 # Advisory probes for capabilities that are not yet generally available. Not scored. Promote an entry into dafm/criteria_registry.py and dafm_config/criteria_tags.yaml once its launch is GA and detection logic exists.
+# launch_status values: unreleased, beta, preview, ga_pending_detection. A plain ga entry must be promoted into the registry instead.
 U3:
   pillar: P1
   name: DuckDB path on governed data
@@ -14,6 +15,22 @@ U3:
   launch_date: '2026-12-01'
   source_launch: Athena DuckDB engine; Redshift extension for DuckDB; DuckDB on EMR pre-announcement (2026-12-02)
   note: Athena engine in preview; Redshift and EMR announced as coming
+U6:
+  pillar: P2
+  name: Managed context service for agents
+  question: Do agents get the business definitions, calculations, and rules for the data from a managed context graph, rather than prompt text?
+  services: []
+  vectors: [relevance, ai_only]
+  tension: coverage_vs_precision
+  cost: medium
+  operational_overhead: medium
+  severity: high
+  compliance: []
+  launch_status: ga_pending_detection
+  launch_date: '2026-12-01'
+  source_launch: AWS Context, generally available 2026-12-01 in US East (N. Virginia), US West (Oregon), Europe (Ireland)
+  note: 'Generally available, not scored yet: the read permission for the service is not yet published in the Service Authorization Reference, so the assessment role cannot be granted it. Promote to a scored criterion once the IAM action is published.
+    The check reads ListAgentContexts and passes when at least one agent context exists.'
 U7:
   pillar: P2
   name: Vector search shares catalog context

@@ -173,7 +173,7 @@ _P1_CRITERIA = [
 
 
 # ---------------------------------------------------------------------------
-# P2: Semantic Context & Retrieval (19 criteria)
+# P2: Semantic Context & Retrieval (18 criteria)
 # ---------------------------------------------------------------------------
 _P2_CRITERIA = [
     CriterionDefinition(
@@ -287,17 +287,6 @@ _P2_CRITERIA = [
             "Catalog assets carry business context (glossaries, custom metadata) "
             "and are searchable by meaning. Source: Glue Data Catalog semantic "
             "search, GA 2026-11-29."
-        ),
-    ),
-    CriterionDefinition(
-        pillar="P2", index=19,
-        name="Managed context service for agents",
-        criterion_type=CriterionType.BINARY,
-        services=[],
-        description=(
-            "Agents retrieve business definitions, calculations, and rules from a "
-            "managed context graph rather than prompt text. Source: AWS Context, "
-            "GA 2026-12-01."
         ),
     ),
 ]
@@ -1081,7 +1070,7 @@ PILLAR_NAMES: dict[str, str] = {
 
 #: Expected criterion counts per pillar
 PILLAR_CRITERIA_COUNTS: dict[str, int] = {
-    "P1": 23, "P2": 19, "P3": 14, "P4": 18,
+    "P1": 23, "P2": 18, "P3": 14, "P4": 18,
     "P5": 18, "P6": 12, "P7": 16, "P8": 16, "P9": 12,
 }
 

@@ -1,6 +1,5 @@
-"""Stubbed-client tests for the detection checks added for AWS Context, catalog
-discovery, semantic catalog search, and system tables (P2.19, P1.22, P2.18,
-P6.6 and P6.8)."""
+"""Stubbed-client tests for the detection checks added for catalog discovery,
+semantic catalog search, and system tables (P1.22, P2.18, P6.6 and P6.8)."""
 
 import boto3
 import pytest
@@ -80,10 +79,6 @@ class TestModelFields:
         assert op.input_shape.required_members == []
         assert "MaxResults" in op.input_shape.members
         assert "Items" in op.output_shape.members and "NextToken" in op.output_shape.members
-
-    def test_list_agent_contexts_fields(self):
-        op = self._model("context", "ListAgentContexts")
-        assert "items" in op.output_shape.members and "nextToken" in op.output_shape.members
 
     def test_athena_system_table_fields(self):
         out = self._model("athena", "ListSystemTableStatuses").output_shape
@@ -167,39 +162,6 @@ class TestP2_18:
         p1.assess_p1(REGION)
         p2.assess_p2(REGION)
         assert len(glue.calls["get_catalog_discovery"]) == 1
-
-
-class TestP2_19:
-    def _run(self, monkeypatch, response):
-        ctx = _Stub({"list_agent_contexts": response})
-        _router(monkeypatch, p2, context=ctx)
-        return _crit(p2.assess_p2(REGION), 19)
-
-    def test_pass_when_a_context_exists(self, monkeypatch):
-        c = self._run(monkeypatch, {"items": [{"id": "c1", "status": "ACTIVE"}]})
-        assert c["met"] is True and "undetermined" not in c
-        assert "ACTIVE" in c["evidence"]["description"]
-
-    def test_fail_when_none_exist(self, monkeypatch):
-        c = self._run(monkeypatch, {"items": []})
-        assert c["met"] is False and "undetermined" not in c
-
-    def test_follows_an_empty_page(self, monkeypatch):
-        c = self._run(monkeypatch, [{"items": [], "nextToken": "t"},
-                                    {"items": [{"id": "c1", "status": "ACTIVE"}]}])
-        assert c["met"] is True
-
-    def test_undetermined_on_access_denied(self, monkeypatch):
-        c = self._run(monkeypatch, _denied())
-        assert c["undetermined"] is True
-        assert "ListAgentContexts" in c["evidence"]["description"]
-        assert "AccessDeniedException" in c["evidence"]["description"]
-
-    def test_undetermined_when_no_client_in_region(self, monkeypatch):
-        monkeypatch.setattr(p2, "get_client",
-                            lambda svc, region: None if svc == "context" else _Stub())
-        c = _crit(p2.assess_p2(REGION), 19)
-        assert c["undetermined"] is True
 
 
 class TestSystemTables:
