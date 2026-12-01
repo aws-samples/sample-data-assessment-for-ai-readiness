@@ -149,7 +149,7 @@ dafm-workbench/
 │   ├── collector.py                             Pipeline orchestrator + estate assessment
 │   ├── aws_client.py                            STS AssumeRole with session tags
 │   ├── models.py                                Domain dataclasses (incl. multi-platform types)
-│   ├── criteria_registry.py                     142 AWS criteria definitions
+│   ├── criteria_registry.py                     142+ AWS criteria definitions
 │   ├── relevance_config_loader.py               Loads pre-computed relevance config
 │   │
 │   ├── platform_segments/                     ← Multi-platform segment layer
@@ -265,7 +265,7 @@ The core engine that turns discovery into a scored assessment.
 
 - **`collector.py`** — Pipeline orchestrator. Assumes the read-only role, runs discovery, dispatches the pillar assessors, and assembles the `DafmAssessmentResult`.
 - **`pillar_assessors/p1.py … p9.py`** — Deep, per-pillar assessment logic. Each pillar evaluates its criteria against the discovered services (e.g., governance, lineage, security, quality) and emits binary/analog criterion results.
-- **`criteria_registry.py`** — The 142 AWS criteria definitions that the assessors evaluate against.
+- **`criteria_registry.py`**: The 142+ AWS criteria definitions that the assessors evaluate against.
 
 ### Scoring Engine (`dafm/scoring_engine/`)
 

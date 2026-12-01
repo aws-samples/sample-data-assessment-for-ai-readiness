@@ -1,7 +1,10 @@
 """
-DAFM — Pillar 5: Access Control, Identity & Tenancy (17 criteria)
+DAFM Pillar 5: Access Control, Identity & Tenancy (18 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import (
+    call_denied, call_failed, call_not_configured, get_client, make_criterion,
+    safe_call,
+)
 
 
 def assess_p5(region):
@@ -114,4 +117,31 @@ def assess_p5(region):
     criteria.append(make_criterion(17, "Per-tenant cost attribution exists",
         False, "Cost allocation tags for tenancy not auto-verified", 45))
 
-    return {"code": "P5", "name": "Access Control, Identity & Tenancy", "total": 17, "criteria": criteria}
+    # P5.18 - End-user identity through engines. Positive evidence: Lake
+    # Formation or Glue is connected to IAM Identity Center, so analytics
+    # engines see the signed-in user. Absence is not conclusive because the
+    # IAM-federated identity path is not visible in the installed SDK.
+    glue = get_client("glue", region)
+    lf_idc = safe_call(lambda: lf.describe_lake_formation_identity_center_configuration())
+    glue_idc = safe_call(lambda: glue.get_glue_identity_center_configuration())
+    checks = {"Lake Formation": lf_idc, "Glue": glue_idc}
+    configured = [n for n, r in checks.items() if not call_failed(r)]
+    unreachable = [n for n, r in checks.items()
+                   if call_failed(r) and not call_not_configured(r)]
+    if configured:
+        criteria.append(make_criterion(18, "End-user identity through engines",
+            True, f"IAM Identity Center integration configured: {', '.join(configured)}. "
+            "IAM-federated identity path not visible in the installed SDK.", 60))
+    elif unreachable:
+        denied = [n for n in unreachable if call_denied(checks[n])]
+        reason = "access denied" if denied else "call failed"
+        criteria.append(make_criterion(18, "End-user identity through engines",
+            False, f"Identity propagation check {reason} for: {', '.join(unreachable)}",
+            30, undetermined=True))
+    else:
+        criteria.append(make_criterion(18, "End-user identity through engines",
+            False, "No IAM Identity Center integration found in Lake Formation or Glue. "
+            "IAM-federated identity path not visible in the installed SDK.", 35,
+            undetermined=True))
+
+    return {"code": "P5", "name": "Access Control, Identity & Tenancy", "total": 18, "criteria": criteria}

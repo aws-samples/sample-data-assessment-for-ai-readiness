@@ -172,6 +172,22 @@ P1.21:
   operational_overhead: medium
   severity: high
   compliance: [SOC2, GDPR, HIPAA]
+P1.22:
+  name: "Catalog-wide asset ingestion"
+  vectors: [interoperable, relevance]
+  tension: coverage_vs_precision
+  cost: low
+  operational_overhead: low
+  severity: medium
+  compliance: []
+P1.23:
+  name: "Third-party catalog discovery"
+  vectors: [interoperable, open_framework]
+  tension: portable_vs_maturity
+  cost: medium
+  operational_overhead: medium
+  severity: medium
+  compliance: []
 # P2
 P2.1:
   name: "Business glossary exists"
@@ -309,6 +325,22 @@ P2.17:
   operational_overhead: medium
   severity: high
   compliance: [EU_AI_ACT]
+P2.18:
+  name: "Semantic catalog search"
+  vectors: [relevance, ai_only]
+  tension: coverage_vs_precision
+  cost: low
+  operational_overhead: medium
+  severity: high
+  compliance: []
+P2.19:
+  name: "Managed context service for agents"
+  vectors: [relevance, ai_only]
+  tension: coverage_vs_precision
+  cost: medium
+  operational_overhead: medium
+  severity: high
+  compliance: []
 # P3
 P3.1:
   name: "Source-to-consumption lineage"
@@ -704,6 +736,14 @@ P5.17:
   operational_overhead: medium
   severity: low
   compliance: []
+P5.18:
+  name: "End-user identity through engines"
+  vectors: [fine_grained_access_control, governance]
+  tension: centralization_vs_federation
+  cost: medium
+  operational_overhead: medium
+  severity: high
+  compliance: [SOC2, HIPAA, FINRA, GDPR]
 # P6
 P6.1:
   name: "Agent-to-data logged"
@@ -922,6 +962,14 @@ P7.15:
   operational_overhead: medium
   severity: medium
   compliance: []
+P7.16:
+  name: "Live and lake data in one query"
+  vectors: [current, interoperable, open_framework]
+  tension: freshness_vs_cost
+  cost: medium
+  operational_overhead: low
+  severity: high
+  compliance: [SOC2]
 # P8
 P8.1:
   name: "Content filtering"

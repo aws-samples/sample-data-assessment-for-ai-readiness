@@ -1,0 +1,9 @@
+# Regions where a criterion's capability runs. Keyed P<pillar>.<index>.
+# If the assessed Region is not listed for a key, the criterion is marked
+# NOT_APPLICABLE with the reason "capability not available in <region>".
+# Criteria with no entry are unaffected.
+#
+# P6.6 and P6.8 are intentionally absent: their existing checks work in every
+# Region, and the EMR system tables path cannot be detected with the installed
+# SDK, so no check relies on it yet. Add entries when one does.
+P2.19: [us-east-1, us-west-2, eu-west-1]

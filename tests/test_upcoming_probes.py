@@ -14,11 +14,22 @@ REQUIRED_FIELDS = {
 }
 LEVELS = {"low", "medium", "high"}
 LAUNCH_STATUSES = {"unreleased", "beta", "preview", "ga"}
-EXPECTED_REGISTRY_SIZE = 142
+EXPECTED_REGISTRY_SIZE = 148  # 142 original criteria + 6 promoted launches
+PROMOTED_IDS = {"U1", "U2", "U4", "U5", "U6", "U8", "U9", "U10", "U11", "U12", "U13"}
 
 
 def test_probes_load():
-    assert len(load_upcoming_probes()) == 13
+    assert set(load_upcoming_probes()) == {"U3", "U7"}
+
+
+def test_promoted_ids_are_gone():
+    assert PROMOTED_IDS.isdisjoint(load_upcoming_probes())
+
+
+def test_remaining_probes_stay_advisory():
+    probes = load_upcoming_probes()
+    assert probes["U3"]["launch_status"] == "preview"
+    assert probes["U7"]["launch_status"] == "unreleased"
 
 
 def test_every_entry_has_all_fields():

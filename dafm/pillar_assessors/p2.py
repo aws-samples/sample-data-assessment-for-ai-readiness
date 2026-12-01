@@ -1,7 +1,7 @@
 """
-DAFM — Pillar 2: Semantic Context & Retrieval (17 criteria)
+DAFM Pillar 2: Semantic Context & Retrieval (19 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import get_client, make_criterion, safe_call, sdk_lacks
 
 
 def assess_p2(region):
@@ -111,4 +111,15 @@ def assess_p2(region):
     criteria.append(make_criterion(17, "Retrieval accuracy evaluated",
         has_kb, "Bedrock KB supports groundedness evaluation", 50))
 
-    return {"code": "P2", "name": "Semantic Context & Retrieval", "total": 17, "criteria": criteria}
+    # P2.18 - Semantic catalog search (Glue Data Catalog semantic search). The
+    # installed SDK exposes keyword search (SearchTables) only, so the semantic
+    # capability cannot be detected.
+    criteria.append(make_criterion(18, "Semantic catalog search",
+        False, sdk_lacks("Glue Data Catalog semantic search"), 30, undetermined=True))
+
+    # P2.19 - Managed context service for agents (AWS Context). No service
+    # client for it exists in the installed SDK.
+    criteria.append(make_criterion(19, "Managed context service for agents",
+        False, sdk_lacks("the managed context service"), 30, undetermined=True))
+
+    return {"code": "P2", "name": "Semantic Context & Retrieval", "total": 19, "criteria": criteria}

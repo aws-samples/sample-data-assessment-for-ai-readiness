@@ -40,6 +40,7 @@ from dafm.scoring_engine.formula import (
     compute_dafm_score,
 )
 from dafm.scoring_engine.bands import classify_band
+from dafm.relevance_engine.regional import regional_exclusion_reason
 from dafm.criteria_registry import (
     CRITERIA_REGISTRY,
     PILLAR_NAMES,
@@ -51,11 +52,11 @@ VERSION = "2.3.0"
 
 # Role scope display — maps each pillar to its specific granted actions
 _ROLE_SCOPE_ENTRIES = [
-    ("P1 Agent Access & Discovery", "glue:GetDatabases, glue:GetTables, glue:GetCrawlers, lakeformation:ListResources, lakeformation:GetDataLakeSettings, lakeformation:ListPermissions, lakeformation:ListLFTags, lambda:ListFunctions, cloudformation:ListStacks"),
+    ("P1 Agent Access & Discovery", "glue:GetDatabases, glue:GetTables, glue:GetCrawlers, glue:GetCatalogs, lakeformation:ListResources, lakeformation:GetDataLakeSettings, lakeformation:ListPermissions, lakeformation:ListLFTags, lambda:ListFunctions, cloudformation:ListStacks"),
     ("P2 Semantic Context & Retrieval", "s3:ListAllMyBuckets, bedrock:ListFoundationModels, bedrock:ListKnowledgeBases"),
     ("P3 Data Lineage & Provenance", "glue:ListJobs, sagemaker:ListLineageGroups, es:ListDomainNames"),
     ("P4 Data Quality & Classification", "macie2:GetMacieSession, glue:ListDataQualityRulesets, glue:ListRegistries, sagemaker:ListMonitoringSchedules, dynamodb:ListTables, rds:DescribeDBInstances, rds:DescribeDBClusters, redshift:DescribeClusters"),
-    ("P5 Access Control & Identity", "iam:ListRoles, cognito-idp:ListUserPools, access-analyzer:ListAnalyzers"),
+    ("P5 Access Control & Identity", "iam:ListRoles, cognito-idp:ListUserPools, access-analyzer:ListAnalyzers, glue:GetGlueIdentityCenterConfiguration, lakeformation:DescribeLakeFormationIdentityCenterConfiguration"),
     ("P6 Observability & Audit", "cloudtrail:DescribeTrails, cloudtrail:LookupEvents, cloudtrail:GetEventSelectors, ce:GetAnomalyMonitors, config:DescribeConfigRules, cloudwatch:DescribeAlarms, logs:DescribeLogGroups, xray:GetGroups"),
     ("P7 Real-Time Freshness", "kinesis:ListStreams, kafka:ListClustersV2, events:ListRules, sns:ListTopics, rds:DescribeIntegrations"),
     ("P8 Agent Controllability", "lambda:ListFunctions, appsync:ListGraphqlApis, apigateway:GET, bedrock:ListGuardrails, organizations:ListPolicies, states:ListStateMachines, sagemaker:ListNotebookInstances"),
@@ -129,7 +130,7 @@ def run_assessment(
 
     if relevance_config is not None:
         # Config mode: use pre-computed relevance map
-        criterion_results = _run_config_mode(relevance_config)
+        criterion_results = _run_config_mode(relevance_config, region)
     else:
         # Full pipeline: execute probe → validate → classify → score
         criterion_results = _run_full_pipeline(
@@ -541,8 +542,23 @@ def _write_roadmap_md(
         print(f"Warning: Could not write {filename}: {e}")
 
 
+def _apply_regional_rule(criterion, region, status, reason):
+    """Mark a criterion NOT_APPLICABLE if its capability is not offered in ``region``.
+
+    Criteria with no entry in dafm_config/regional_availability.yaml, and
+    calls with no Region, are returned unchanged.
+    """
+    regional = regional_exclusion_reason(
+        f"{criterion.pillar}.{criterion.index}", region
+    )
+    if regional:
+        return RelevanceStatus.NOT_APPLICABLE, regional
+    return status, reason
+
+
 def _run_config_mode(
     relevance_config: RelevanceConfig,
+    region: str = None,
 ) -> list[CriterionResult]:
     """Execute scoring using pre-computed relevance map (config mode).
 
@@ -578,6 +594,13 @@ def _run_config_mode(
             exclusion_reason = None if relevance_status == RelevanceStatus.RELEVANT else (
                 f"Pre-computed as {relevance_status.value} by relevance config"
             )
+
+        # Regional availability: not applicable where the capability does not run.
+        relevance_status, regional_reason = _apply_regional_rule(
+            criterion, region, relevance_status, None
+        )
+        if regional_reason:
+            exclusion_reason = regional_reason
 
         # Determine confidence from config services
         confidence = _get_confidence_from_config(criterion, relevance_config)
@@ -656,6 +679,10 @@ def _run_full_pipeline(
         relevance_status, reason = classify_criterion_relevance(
             criterion, probe_map, validation_map
         )
+        # Regional availability: not applicable where the capability does not run.
+        relevance_status, reason = _apply_regional_rule(
+            criterion, region, relevance_status, reason
+        )
 
         # Determine confidence score from validation data
         confidence = _get_confidence_from_validation(criterion, validation_map)
@@ -680,6 +707,11 @@ def _run_full_pipeline(
             if criterion_match:
                 score = 1.0 if criterion_match.get("met") else 0.0
                 evidence = criterion_match.get("evidence", {}).get("description", "No evidence")
+                if criterion_match.get("undetermined") and not criterion_match.get("met"):
+                    # The check could not reach a verdict (for example the installed
+                    # SDK lacks the API, or access was denied): record it as
+                    # UNDETERMINED with reduced confidence instead of a plain failure.
+                    relevance_status = RelevanceStatus.UNDETERMINED
             else:
                 score = 0.0
                 evidence = "No assessor result for this criterion"

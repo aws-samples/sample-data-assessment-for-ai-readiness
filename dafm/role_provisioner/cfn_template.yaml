@@ -35,6 +35,7 @@ Resources:
                   - "glue:GetDatabases"
                   - "glue:GetTables"
                   - "glue:GetCrawlers"
+                  - "glue:GetCatalogs"
                 Resource: "*"
 
               - Sid: P1LakeFormationRead
@@ -150,6 +151,13 @@ Resources:
                 Effect: Allow
                 Action:
                   - "access-analyzer:ListAnalyzers"
+                Resource: "*"
+
+              - Sid: P5IdentityCenterRead
+                Effect: Allow
+                Action:
+                  - "glue:GetGlueIdentityCenterConfiguration"
+                  - "lakeformation:DescribeLakeFormationIdentityCenterConfiguration"
                 Resource: "*"
 
               # ─────────────────────────────────────────────────────────────

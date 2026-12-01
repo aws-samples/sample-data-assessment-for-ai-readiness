@@ -1,7 +1,7 @@
 """
 DAFM — Pillar 6: Observability & Audit (12 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import get_client, make_criterion, safe_call, sdk_lacks
 
 
 def assess_p6(region):
@@ -58,8 +58,17 @@ def assess_p6(region):
     athena = get_client("athena", region)
     wgs = safe_call(lambda: athena.list_work_groups())
     has_wgs = wgs and "_error" not in wgs and len(wgs.get("WorkGroups",[])) > 1
-    criteria.append(make_criterion(6, "Per-query cost attributable",
-        has_wgs, f"Athena workgroups for cost separation: {has_wgs}", 70))
+    # AWS system tables (job and query history queryable with SQL) are an
+    # additional way to pass P6.6 and P6.8. The installed SDK cannot detect
+    # them, so a failed existing check is UNDETERMINED rather than failed.
+    system_tables_gap = sdk_lacks("AWS system tables for job and query history")
+    if has_wgs:
+        criteria.append(make_criterion(6, "Per-query cost attributable",
+            True, f"Athena workgroups for cost separation: {has_wgs}", 70))
+    else:
+        criteria.append(make_criterion(6, "Per-query cost attributable",
+            False, f"Athena workgroups for cost separation: False; {system_tables_gap}", 40,
+            undetermined=True))
 
     # P6.7 - Cost anomaly detection active
     ce = get_client("ce", "us-east-1")
@@ -69,9 +78,13 @@ def assess_p6(region):
         has_anomaly, f"Cost anomaly monitors: {has_anomaly}", 85))
 
     # P6.8 - Audit queryable with SQL (<5 min answer time)
-    criteria.append(make_criterion(8, "Audit queryable with SQL",
-        has_trail and has_wgs,
-        f"CloudTrail + Athena workgroups: {has_trail and has_wgs}", 65))
+    if has_trail and has_wgs:
+        criteria.append(make_criterion(8, "Audit queryable with SQL",
+            True, f"CloudTrail + Athena workgroups: {has_trail and has_wgs}", 65))
+    else:
+        criteria.append(make_criterion(8, "Audit queryable with SQL",
+            False, f"CloudTrail + Athena workgroups: False; {system_tables_gap}", 40,
+            undetermined=True))
 
     # P6.9 - Machine access logged (not just humans)
     criteria.append(make_criterion(9, "Machine access logged",

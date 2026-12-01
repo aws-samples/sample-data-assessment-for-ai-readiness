@@ -29,8 +29,9 @@ class TestTagCoverage:
     def test_no_orphan_tag_entries(self):
         assert set(_load_tags()) - _registry_keys() == set()
 
-    def test_exactly_142_entries(self):
-        assert len(_load_tags()) == 142
+    def test_one_entry_per_registry_criterion(self):
+        assert len(_load_tags()) == len(CRITERIA_REGISTRY)
+        assert len(_load_tags()) >= 142
 
 
 class TestTagValues:
