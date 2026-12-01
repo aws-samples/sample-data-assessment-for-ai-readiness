@@ -61,6 +61,26 @@ def safe_call(fn, default=None):
         return {"_error": str(e), "_code": type(e).__name__}
 
 
+# GetCatalogDiscovery is read by two criteria (P1.22 and P2.18); fetch it once per run.
+_CATALOG_DISCOVERY_CACHE = {}
+
+
+def get_catalog_discovery(region, glue):
+    """Return the cached ``glue.get_catalog_discovery()`` result for ``region``.
+
+    The first caller makes the call (through ``safe_call``, so failures come
+    back as an error dict); later callers reuse the result.
+    """
+    if region not in _CATALOG_DISCOVERY_CACHE:
+        _CATALOG_DISCOVERY_CACHE[region] = safe_call(lambda: glue.get_catalog_discovery())
+    return _CATALOG_DISCOVERY_CACHE[region]
+
+
+def reset_run_cache():
+    """Forget per-run results. Called at the start of every assessment run."""
+    _CATALOG_DISCOVERY_CACHE.clear()
+
+
 def call_failed(result):
     """True if a safe_call result is an error dict."""
     return isinstance(result, dict) and "_error" in result

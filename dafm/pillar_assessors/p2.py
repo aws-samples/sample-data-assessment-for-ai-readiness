@@ -1,7 +1,28 @@
 """
 DAFM Pillar 2: Semantic Context & Retrieval (19 criteria)
 """
-from dafm.pillar_assessors._common import get_client, make_criterion, safe_call, sdk_lacks
+from dafm.pillar_assessors._common import (
+    call_failed, get_catalog_discovery, get_client, make_criterion, safe_call,
+)
+
+_MAX_PAGES = 10
+
+
+def _first_assets(glue):
+    """Return (items, error). Reads at most one asset, following empty pages."""
+    token = None
+    for _ in range(_MAX_PAGES):
+        kwargs = {"MaxResults": 1}
+        if token:
+            kwargs["NextToken"] = token
+        page = safe_call(lambda: glue.search_assets(**kwargs))
+        if call_failed(page):
+            return [], page
+        items = page.get("Items", [])
+        token = page.get("NextToken")
+        if items or not token:
+            return items, None
+    return [], {"_code": "PageLimitReached"}
 
 
 def assess_p2(region):
@@ -111,15 +132,69 @@ def assess_p2(region):
     criteria.append(make_criterion(17, "Retrieval accuracy evaluated",
         has_kb, "Bedrock KB supports groundedness evaluation", 50))
 
-    # P2.18 - Semantic catalog search (Glue Data Catalog semantic search). The
-    # installed SDK exposes keyword search (SearchTables) only, so the semantic
-    # capability cannot be detected.
-    criteria.append(make_criterion(18, "Semantic catalog search",
-        False, sdk_lacks("Glue Data Catalog semantic search"), 30, undetermined=True))
+    # P2.18 - Semantic catalog search. PASS needs business context and search turned
+    # on (GetCatalogDiscovery, shared with P1.22) and at least one asset returned by
+    # SearchAssets (smallest valid request: MaxResults=1; no inputs are required).
+    # SearchAssets items expose only Id, Name, Description, CreatedAt, UpdatedAt and
+    # AssetTypeId, so business context on the asset itself cannot be verified here.
+    discovery = get_catalog_discovery(region, glue)
+    name18 = "Semantic catalog search"
+    if call_failed(discovery):
+        criteria.append(make_criterion(18, name18, False,
+            f"glue GetCatalogDiscovery failed: {discovery.get('_code', 'unknown')}",
+            30, undetermined=True))
+    elif discovery.get("Mode") == "OPTED_OUT":
+        criteria.append(make_criterion(18, name18, False,
+            "Catalog business context and search mode is OPTED_OUT", 70))
+    elif discovery.get("Mode") != "OPTED_IN":
+        criteria.append(make_criterion(18, name18, False,
+            f"glue GetCatalogDiscovery returned an unexpected mode: {discovery.get('Mode')}",
+            30, undetermined=True))
+    else:
+        assets, err = _first_assets(glue)
+        if err is not None:
+            criteria.append(make_criterion(18, name18, False,
+                f"glue SearchAssets failed: {err.get('_code', 'unknown')}",
+                30, undetermined=True))
+        elif assets:
+            criteria.append(make_criterion(18, name18, True,
+                "Business context and search is OPTED_IN and SearchAssets returned an asset. "
+                "SearchAssets items expose only id, name, description, timestamps and asset "
+                "type, so business context on the asset itself was not verified.", 55))
+        else:
+            criteria.append(make_criterion(18, name18, False,
+                "Business context and search is OPTED_IN but SearchAssets returned no assets",
+                65))
 
-    # P2.19 - Managed context service for agents (AWS Context). No service
-    # client for it exists in the installed SDK.
-    criteria.append(make_criterion(19, "Managed context service for agents",
-        False, sdk_lacks("the managed context service"), 30, undetermined=True))
+    # P2.19 - Managed context service for agents (AWS Context). PASS if the account
+    # has at least one agent context. The list call can return empty pages with a
+    # next token, so keep paging (bounded) until an item or the end is reached.
+    name19 = "Managed context service for agents"
+    context = get_client("context", region)
+    contexts, err = [], None
+    token = None
+    for _ in range(_MAX_PAGES):
+        kwargs = {"nextToken": token} if token else {}
+        page = safe_call(lambda: context.list_agent_contexts(**kwargs))
+        if call_failed(page):
+            err = page
+            break
+        contexts = page.get("items", [])
+        token = page.get("nextToken")
+        if contexts or not token:
+            break
+    else:
+        err = {"_code": "PageLimitReached"}
+    if err is not None:
+        criteria.append(make_criterion(19, name19, False,
+            f"context ListAgentContexts failed: {err.get('_code', 'unknown')}",
+            30, undetermined=True))
+    elif contexts:
+        statuses = sorted({c.get("status", "unknown") for c in contexts})
+        criteria.append(make_criterion(19, name19, True,
+            f"At least one agent context exists (status: {', '.join(statuses)})", 80))
+    else:
+        criteria.append(make_criterion(19, name19, False,
+            "No agent contexts found in the account", 80))
 
     return {"code": "P2", "name": "Semantic Context & Retrieval", "total": 19, "criteria": criteria}

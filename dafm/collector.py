@@ -53,11 +53,11 @@ VERSION = "2.3.0"
 # Role scope display — maps each pillar to its specific granted actions
 _ROLE_SCOPE_ENTRIES = [
     ("P1 Agent Access & Discovery", "glue:GetDatabases, glue:GetTables, glue:GetCrawlers, glue:GetCatalogs, lakeformation:ListResources, lakeformation:GetDataLakeSettings, lakeformation:ListPermissions, lakeformation:ListLFTags, lambda:ListFunctions, cloudformation:ListStacks"),
-    ("P2 Semantic Context & Retrieval", "s3:ListAllMyBuckets, bedrock:ListFoundationModels, bedrock:ListKnowledgeBases"),
+    ("P2 Semantic Context & Retrieval", "s3:ListAllMyBuckets, bedrock:ListFoundationModels, bedrock:ListKnowledgeBases, aws-catalog:GetCatalogDiscovery, glue:SearchAssets"),
     ("P3 Data Lineage & Provenance", "glue:ListJobs, sagemaker:ListLineageGroups, es:ListDomainNames"),
     ("P4 Data Quality & Classification", "macie2:GetMacieSession, glue:ListDataQualityRulesets, glue:ListRegistries, sagemaker:ListMonitoringSchedules, dynamodb:ListTables, rds:DescribeDBInstances, rds:DescribeDBClusters, redshift:DescribeClusters"),
     ("P5 Access Control & Identity", "iam:ListRoles, cognito-idp:ListUserPools, access-analyzer:ListAnalyzers, glue:GetGlueIdentityCenterConfiguration, lakeformation:DescribeLakeFormationIdentityCenterConfiguration"),
-    ("P6 Observability & Audit", "cloudtrail:DescribeTrails, cloudtrail:LookupEvents, cloudtrail:GetEventSelectors, ce:GetAnomalyMonitors, config:DescribeConfigRules, cloudwatch:DescribeAlarms, logs:DescribeLogGroups, xray:GetGroups"),
+    ("P6 Observability & Audit", "cloudtrail:DescribeTrails, cloudtrail:LookupEvents, cloudtrail:GetEventSelectors, ce:GetAnomalyMonitors, config:DescribeConfigRules, cloudwatch:DescribeAlarms, logs:DescribeLogGroups, xray:GetGroups, athena:ListSystemTableStatuses, elasticmapreduce:GetSystemTablesConfiguration"),
     ("P7 Real-Time Freshness", "kinesis:ListStreams, kafka:ListClustersV2, events:ListRules, sns:ListTopics, rds:DescribeIntegrations"),
     ("P8 Agent Controllability", "lambda:ListFunctions, appsync:ListGraphqlApis, apigateway:GET, bedrock:ListGuardrails, organizations:ListPolicies, states:ListStateMachines, sagemaker:ListNotebookInstances"),
     ("P9 Decision Lineage", "athena:ListWorkGroups, athena:ListDataCatalogs, ce:GetCostAndUsage, bedrock:GetModelInvocationLoggingConfiguration"),

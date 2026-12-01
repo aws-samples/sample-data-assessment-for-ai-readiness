@@ -57,6 +57,14 @@ def _by_index(result, index):
     return next(c for c in result["criteria"] if c["index"] == index)
 
 
+@pytest.fixture(autouse=True)
+def _fresh_run_cache():
+    from dafm.pillar_assessors._common import reset_run_cache
+    reset_run_cache()
+    yield
+    reset_run_cache()
+
+
 class TestNewCriteriaExist:
     @pytest.mark.parametrize("key", NEW_KEYS)
     def test_registered_with_expected_tags(self, key):
@@ -88,6 +96,11 @@ class TestSdkOperationsExist:
         ("glue", "GetGlueIdentityCenterConfiguration"),
         ("lakeformation", "DescribeLakeFormationIdentityCenterConfiguration"),
         ("rds", "DescribeDBClusters"),
+        ("context", "ListAgentContexts"),
+        ("glue", "GetCatalogDiscovery"),
+        ("glue", "SearchAssets"),
+        ("athena", "ListSystemTableStatuses"),
+        ("emr", "GetSystemTablesConfiguration"),
     ])
     def test_operation_in_installed_sdk(self, service, operation):
         client = boto3.client(service, region_name="us-east-1",
@@ -110,15 +123,17 @@ class TestAccessDeniedIsUndetermined:
             c = _by_index(result, index)
             assert c["undetermined"] is True and c["met"] is False
 
-    def test_no_api_checks_are_undetermined_with_sdk_evidence(self, monkeypatch):
+    def test_denied_detection_checks_name_the_operation(self, monkeypatch):
         for module in (p1, p2):
             monkeypatch.setattr(module, "get_client", lambda svc, region: _Stub())
-        for result, index in ((p1.assess_p1("us-east-1"), 22),
-                              (p2.assess_p2("us-east-1"), 18),
-                              (p2.assess_p2("us-east-1"), 19)):
+        r1, r2 = p1.assess_p1("us-east-1"), p2.assess_p2("us-east-1")
+        for result, index, operation in ((r1, 22, "GetCatalogDiscovery"),
+                                         (r2, 18, "GetCatalogDiscovery"),
+                                         (r2, 19, "ListAgentContexts")):
             c = _by_index(result, index)
             assert c["undetermined"] is True
-            assert "installed SDK lacks an API" in c["evidence"]["description"]
+            text = c["evidence"]["description"]
+            assert operation in text and "AccessDeniedException" in text
 
     def test_upgraded_checks_fall_back_to_undetermined(self, monkeypatch):
         for module in (p3, p6):

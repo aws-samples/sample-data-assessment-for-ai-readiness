@@ -69,6 +69,15 @@ Resources:
                   - "bedrock:ListKnowledgeBases"
                 Resource: "*"
 
+              # Catalog business context and search setting (P1.22, P2.18). The
+              # discovery setting is authorized under the aws-catalog prefix.
+              - Sid: P2CatalogDiscoveryRead
+                Effect: Allow
+                Action:
+                  - "aws-catalog:GetCatalogDiscovery"
+                  - "glue:SearchAssets"
+                Resource: "*"
+
               # ─────────────────────────────────────────────────────────────
               # P3: Data Lineage & Provenance
               # ─────────────────────────────────────────────────────────────
@@ -169,6 +178,15 @@ Resources:
                   - "cloudtrail:DescribeTrails"
                   - "cloudtrail:LookupEvents"
                   - "cloudtrail:GetEventSelectors"
+                Resource: "*"
+
+              # System tables for query and job history (P6.6, P6.8). The EMR
+              # service prefix is elasticmapreduce.
+              - Sid: P6SystemTablesRead
+                Effect: Allow
+                Action:
+                  - "athena:ListSystemTableStatuses"
+                  - "elasticmapreduce:GetSystemTablesConfiguration"
                 Resource: "*"
 
               - Sid: P6CostAnomalyRead
