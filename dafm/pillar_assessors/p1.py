@@ -1,7 +1,10 @@
 """
-DAFM — Pillar 1: Agent Access & Discovery (21 criteria)
+DAFM Pillar 1: Agent Access & Discovery (23 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import (
+    call_failed, get_catalog_discovery, get_client, make_criterion, safe_call,
+    sdk_lacks,
+)
 
 
 def assess_p1(region):
@@ -199,4 +202,48 @@ def assess_p1(region):
         lf_active and has_federation,
         f"Lake Formation active + federation: {lf_active and has_federation}", 65))
 
-    return {"code": "P1", "name": "Agent Access & Discovery", "total": 21, "criteria": criteria}
+    # P1.22 - Catalog-wide asset ingestion. GetCatalogDiscovery reports whether
+    # business context and search is turned on for the Glue Data Catalog. That is
+    # a proxy for ingestion: the API does not report ingestion itself.
+    discovery = get_catalog_discovery(region, glue)
+    if call_failed(discovery):
+        criteria.append(make_criterion(22, "Catalog-wide asset ingestion",
+            False, f"glue GetCatalogDiscovery failed: {discovery.get('_code', 'unknown')}",
+            30, undetermined=True))
+    elif discovery.get("Mode") in ("OPTED_IN", "OPTED_OUT"):
+        opted_in = discovery["Mode"] == "OPTED_IN"
+        criteria.append(make_criterion(22, "Catalog-wide asset ingestion",
+            opted_in,
+            f"Catalog business context and search mode is {discovery['Mode']}. This reads the "
+            "catalog's business context and search setting, so it is a proxy for ingestion.",
+            55))
+    else:
+        criteria.append(make_criterion(22, "Catalog-wide asset ingestion",
+            False, f"glue GetCatalogDiscovery returned an unexpected mode: {discovery.get('Mode')}",
+            30, undetermined=True))
+
+    # P1.23 - Third-party catalog discovery. Positive evidence: a federated
+    # catalog backed by an external connection (GetCatalogs). Absence is not
+    # conclusive because the launch's own integration objects are not visible
+    # in the installed SDK. Federated catalogs for S3 Tables are excluded.
+    catalogs = safe_call(lambda: glue.get_catalogs(Recursive=True, MaxResults=100))
+    if call_failed(catalogs):
+        criteria.append(make_criterion(23, "Third-party catalog discovery",
+            False, f"GetCatalogs failed: {catalogs.get('_code', 'unknown')}",
+            30, undetermined=True))
+    else:
+        external = [
+            c for c in catalogs.get("CatalogList", [])
+            if (c.get("FederatedCatalog") or {}).get("ConnectionName")
+            and "s3tables" not in str(c["FederatedCatalog"]).lower()
+        ]
+        if external:
+            criteria.append(make_criterion(23, "Third-party catalog discovery",
+                True, f"Federated catalogs backed by external connections: {len(external)}", 60))
+        else:
+            criteria.append(make_criterion(23, "Third-party catalog discovery",
+                False, "No federated catalog connections found; "
+                + sdk_lacks("Glue Data Catalog third-party catalog integrations"),
+                35, undetermined=True))
+
+    return {"code": "P1", "name": "Agent Access & Discovery", "total": 23, "criteria": criteria}

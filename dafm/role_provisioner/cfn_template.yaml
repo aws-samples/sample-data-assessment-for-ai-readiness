@@ -35,6 +35,7 @@ Resources:
                   - "glue:GetDatabases"
                   - "glue:GetTables"
                   - "glue:GetCrawlers"
+                  - "glue:GetCatalogs"
                 Resource: "*"
 
               - Sid: P1LakeFormationRead
@@ -66,6 +67,15 @@ Resources:
                 Action:
                   - "bedrock:ListFoundationModels"
                   - "bedrock:ListKnowledgeBases"
+                Resource: "*"
+
+              # Catalog business context and search setting (P1.22, P2.18). The
+              # discovery setting is authorized under the aws-catalog prefix.
+              - Sid: P2CatalogDiscoveryRead
+                Effect: Allow
+                Action:
+                  - "aws-catalog:GetCatalogDiscovery"
+                  - "glue:SearchAssets"
                 Resource: "*"
 
               # ─────────────────────────────────────────────────────────────
@@ -152,6 +162,13 @@ Resources:
                   - "access-analyzer:ListAnalyzers"
                 Resource: "*"
 
+              - Sid: P5IdentityCenterRead
+                Effect: Allow
+                Action:
+                  - "glue:GetGlueIdentityCenterConfiguration"
+                  - "lakeformation:DescribeLakeFormationIdentityCenterConfiguration"
+                Resource: "*"
+
               # ─────────────────────────────────────────────────────────────
               # P6: Observability & Audit
               # ─────────────────────────────────────────────────────────────
@@ -161,6 +178,15 @@ Resources:
                   - "cloudtrail:DescribeTrails"
                   - "cloudtrail:LookupEvents"
                   - "cloudtrail:GetEventSelectors"
+                Resource: "*"
+
+              # System tables for query and job history (P6.6, P6.8). The EMR
+              # service prefix is elasticmapreduce.
+              - Sid: P6SystemTablesRead
+                Effect: Allow
+                Action:
+                  - "athena:ListSystemTableStatuses"
+                  - "elasticmapreduce:GetSystemTablesConfiguration"
                 Resource: "*"
 
               - Sid: P6CostAnomalyRead

@@ -1,11 +1,12 @@
 """
 DAFM — Pillar Assessors Package
 
-Deep assessment logic for all 9 DAFM pillars (142 criteria).
+Deep assessment logic for all 9 DAFM pillars (142+ criteria).
 Each pillar's assessment is in its own module (p1.py through p9.py).
 """
 import logging
 
+from dafm.pillar_assessors._common import reset_run_cache
 from dafm.pillar_assessors.p1 import assess_p1
 from dafm.pillar_assessors.p2 import assess_p2
 from dafm.pillar_assessors.p3 import assess_p3
@@ -54,6 +55,8 @@ def run_pillar_assessors(region: str, profile_name: str = None) -> dict:
         Dict mapping pillar code (e.g. "P1") to the assessor result dict
         containing 'criteria' list with 'met' and 'evidence' per criterion.
     """
+    reset_run_cache()
+
     if profile_name:
         import boto3
         boto3.setup_default_session(profile_name=profile_name)

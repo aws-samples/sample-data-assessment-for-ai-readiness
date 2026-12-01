@@ -1,7 +1,7 @@
 """
 DAFM — Pillar 3: Data Lineage & Provenance (14 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import get_client, make_criterion, safe_call, sdk_lacks
 
 
 def assess_p3(region):
@@ -28,9 +28,20 @@ def assess_p3(region):
     criteria.append(make_criterion(2, "Lineage captures transformations",
         has_jobs, f"Glue ETL jobs as transformation lineage: {job_count} jobs", 65))
 
+    # Glue Data Catalog built-in lineage (automatic, column level, OpenLineage
+    # events) is an additional way to pass P3.3, P3.6 and P3.7. The installed
+    # SDK cannot detect it, so a criterion that fails the existing checks is
+    # UNDETERMINED rather than failed.
+    glue_lineage_gap = sdk_lacks("Glue Data Catalog built-in lineage")
+
     # P3.3 - Auto-updated lineage (not manual documentation)
-    criteria.append(make_criterion(3, "Auto-updated lineage",
-        has_lineage, f"SageMaker auto-lineage: {has_lineage}", 70))
+    if has_lineage:
+        criteria.append(make_criterion(3, "Auto-updated lineage",
+            True, f"SageMaker auto-lineage: {has_lineage}", 70))
+    else:
+        criteria.append(make_criterion(3, "Auto-updated lineage",
+            False, f"SageMaker auto-lineage: False; {glue_lineage_gap}", 40,
+            undetermined=True))
 
     # P3.4 - Multi-engine lineage spans (Spark + SQL + streaming)
     criteria.append(make_criterion(4, "Multi-engine lineage spans",
@@ -41,13 +52,21 @@ def assess_p3(region):
     criteria.append(make_criterion(5, "Lineage queryable via API",
         has_lineage, f"SageMaker Lineage API available: {has_lineage}", 85))
 
-    # P3.6 - Follows open standard (OpenLineage JSON schema)
+    # P3.6 - Follows open standard (OpenLineage JSON schema). The existing
+    # checks cannot pass this criterion; built-in catalog lineage emits
+    # OpenLineage events but is not detectable with the installed SDK.
     criteria.append(make_criterion(6, "Follows OpenLineage standard",
-        False, "OpenLineage conformance not auto-detectable", 50))
+        False, f"OpenLineage conformance not auto-detectable; {glue_lineage_gap}", 40,
+        undetermined=True))
 
     # P3.7 - Column-level lineage exists
-    criteria.append(make_criterion(7, "Column-level lineage exists",
-        has_lineage, "Column lineage requires SageMaker lineage groups", 55))
+    if has_lineage:
+        criteria.append(make_criterion(7, "Column-level lineage exists",
+            True, "Column lineage requires SageMaker lineage groups", 55))
+    else:
+        criteria.append(make_criterion(7, "Column-level lineage exists",
+            False, f"No SageMaker lineage groups; {glue_lineage_gap}", 40,
+            undetermined=True))
 
     # P3.8 - Timestamps included on all events
     criteria.append(make_criterion(8, "Timestamps on all lineage events",

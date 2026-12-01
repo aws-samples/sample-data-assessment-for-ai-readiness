@@ -1,6 +1,6 @@
 ---
 name: DAFM Assessment Skill
-description: Run a DAFM assessment — deploy the IAM role, probe the account, declare a DAFM Profile, collect 142 criteria, score, and generate the dashboard. Supports multi-platform estate assessments (AWS + Databricks).
+description: Run a DAFM assessment: deploy the IAM role, probe the account, declare a DAFM Profile, collect 142+ criteria, score, and generate the dashboard. Supports multi-platform estate assessments (AWS + Databricks).
 ---
 
 # DAFM Assessment Skill — From IAM Setup to Score Memory
@@ -211,7 +211,7 @@ python3 -m dafm assess --account-id <account-id> --region <region> --show-delta
 
 The pipeline runs without stopping:
 
-1. **COLLECT** → 142 criteria (89 auto 🤖 + 53 manual 🔧)
+1. **COLLECT** → 142+ criteria (mostly automated 🤖, some manual 🔧)
 2. **ASSESS** → Apply DAFM Profile → effective weights/floors → score → recommendations
 3. **OUTPUT** → JSON manifest + markdown roadmap + history append
 
@@ -388,7 +388,7 @@ The estate dashboard shows:
 **Formula:** `DAFM Score = Raw Score(effective_weights) × Coverage Multiplier(effective_floors)`
 
 - **No Track Adjustment** — replaced by DAFM Profiles
-- **9 Pillars, 142 Criteria** — same framework, new weighting
+- **9 Pillars, 142+ Criteria**: same framework, new weighting
 - **Base Weights**: P1=17%, P2=17%, P3=8%, P4=12%, P5=11%, P6=9%, P7=7%, P8=10%, P9=9%
 - **Profile Shifts**: ±8pp cap per pillar, 2% floor, normalized to 100%
 - **Coverage Multiplier**: Penalty rates P1-P3=8%, P4-P8=5%, P9=3%, capped at 40%

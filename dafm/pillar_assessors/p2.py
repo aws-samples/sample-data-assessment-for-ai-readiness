@@ -1,7 +1,28 @@
 """
-DAFM — Pillar 2: Semantic Context & Retrieval (17 criteria)
+DAFM Pillar 2: Semantic Context & Retrieval (18 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import (
+    call_failed, get_catalog_discovery, get_client, make_criterion, safe_call,
+)
+
+_MAX_PAGES = 10
+
+
+def _first_assets(glue):
+    """Return (items, error). Reads at most one asset, following empty pages."""
+    token = None
+    for _ in range(_MAX_PAGES):
+        kwargs = {"MaxResults": 1}
+        if token:
+            kwargs["NextToken"] = token
+        page = safe_call(lambda: glue.search_assets(**kwargs))
+        if call_failed(page):
+            return [], page
+        items = page.get("Items", [])
+        token = page.get("NextToken")
+        if items or not token:
+            return items, None
+    return [], {"_code": "PageLimitReached"}
 
 
 def assess_p2(region):
@@ -111,4 +132,38 @@ def assess_p2(region):
     criteria.append(make_criterion(17, "Retrieval accuracy evaluated",
         has_kb, "Bedrock KB supports groundedness evaluation", 50))
 
-    return {"code": "P2", "name": "Semantic Context & Retrieval", "total": 17, "criteria": criteria}
+    # P2.18 - Semantic catalog search. PASS needs business context and search turned
+    # on (GetCatalogDiscovery, shared with P1.22) and at least one asset returned by
+    # SearchAssets (smallest valid request: MaxResults=1; no inputs are required).
+    # SearchAssets items expose only Id, Name, Description, CreatedAt, UpdatedAt and
+    # AssetTypeId, so business context on the asset itself cannot be verified here.
+    discovery = get_catalog_discovery(region, glue)
+    name18 = "Semantic catalog search"
+    if call_failed(discovery):
+        criteria.append(make_criterion(18, name18, False,
+            f"glue GetCatalogDiscovery failed: {discovery.get('_code', 'unknown')}",
+            30, undetermined=True))
+    elif discovery.get("Mode") == "OPTED_OUT":
+        criteria.append(make_criterion(18, name18, False,
+            "Catalog business context and search mode is OPTED_OUT", 70))
+    elif discovery.get("Mode") != "OPTED_IN":
+        criteria.append(make_criterion(18, name18, False,
+            f"glue GetCatalogDiscovery returned an unexpected mode: {discovery.get('Mode')}",
+            30, undetermined=True))
+    else:
+        assets, err = _first_assets(glue)
+        if err is not None:
+            criteria.append(make_criterion(18, name18, False,
+                f"glue SearchAssets failed: {err.get('_code', 'unknown')}",
+                30, undetermined=True))
+        elif assets:
+            criteria.append(make_criterion(18, name18, True,
+                "Business context and search is OPTED_IN and SearchAssets returned an asset. "
+                "SearchAssets items expose only id, name, description, timestamps and asset "
+                "type, so business context on the asset itself was not verified.", 55))
+        else:
+            criteria.append(make_criterion(18, name18, False,
+                "Business context and search is OPTED_IN but SearchAssets returned no assets",
+                65))
+
+    return {"code": "P2", "name": "Semantic Context & Retrieval", "total": 18, "criteria": criteria}

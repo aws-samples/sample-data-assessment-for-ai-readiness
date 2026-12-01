@@ -1,0 +1,9 @@
+# Regions where a criterion's capability runs. Keyed P<pillar>.<index>, for example:
+#   P7.16: [us-east-1, us-west-2]
+# If the assessed Region is not listed for a key, the criterion is marked
+# NOT_APPLICABLE with the reason "capability not available in <region>".
+# Criteria with no entry are unaffected. No criterion is Region-restricted right now.
+#
+# P6.6 and P6.8 are intentionally absent: their existing checks work in every
+# Region, so a Region list would wrongly exclude estates that pass today.
+{}
