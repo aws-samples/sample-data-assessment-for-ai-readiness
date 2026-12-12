@@ -96,16 +96,20 @@ class TestClassifyService:
 
 
 class TestValidateService:
-    """Tests for validate_service() function structure and fallback behavior."""
+    """Tests for validate_service() function structure and fallback behavior.
 
-    @patch("dafm.relevance_engine.validator.create_client")
+    validate_service builds its clients from boto3.Session(...).client(...), so the tests patch
+    boto3.Session. They used to patch create_client, which validate_service no longer calls, so the
+    tests made real AWS calls and failed without credentials."""
+
+    @patch("boto3.Session")
     def test_returns_validation_result(self, mock_create):
         """validate_service returns a ValidationResult dataclass."""
         # Mock both clients to return access denied
         mock_client = MagicMock()
         mock_client.get_cost_and_usage.side_effect = Exception("NoCredentials")
         mock_client.lookup_events.side_effect = Exception("NoCredentials")
-        mock_create.return_value = mock_client
+        mock_create.return_value.client.return_value = mock_client
 
         result = validate_service("glue", "us-east-1")
         assert isinstance(result, ValidationResult)
@@ -113,7 +117,7 @@ class TestValidateService:
         assert 0.0 <= result.confidence_score <= 1.0
         assert result.classification in ("dormant", "active", "moderate")
 
-    @patch("dafm.relevance_engine.validator.create_client")
+    @patch("boto3.Session")
     def test_both_denied_returns_0_5(self, mock_create):
         """When both CE and CT are access denied, confidence = 0.5."""
         from botocore.exceptions import ClientError
@@ -122,14 +126,14 @@ class TestValidateService:
         mock_client = MagicMock()
         mock_client.get_cost_and_usage.side_effect = ClientError(error_response, "GetCostAndUsage")
         mock_client.lookup_events.side_effect = ClientError(error_response, "LookupEvents")
-        mock_create.return_value = mock_client
+        mock_create.return_value.client.return_value = mock_client
 
         result = validate_service("s3", "us-east-1")
         assert result.confidence_score == 0.5
         assert result.cost_access_denied is True
         assert result.trail_access_denied is True
 
-    @patch("dafm.relevance_engine.validator.create_client")
+    @patch("boto3.Session")
     def test_cost_denied_relies_on_trail(self, mock_create):
         """When Cost Explorer is denied, rely on CloudTrail only."""
         from botocore.exceptions import ClientError
@@ -143,12 +147,12 @@ class TestValidateService:
         mock_ct.lookup_events.return_value = {"Events": [{"EventId": str(i)} for i in range(100)]}
 
         # Return different mocks based on service name
-        def create_side_effect(service, region, role_arn=None):
+        def create_side_effect(service, region_name=None, config=None):
             if service == "ce":
                 return mock_ce
             return mock_ct
 
-        mock_create.side_effect = create_side_effect
+        mock_create.return_value.client.side_effect = create_side_effect
 
         result = validate_service("glue", "us-east-1")
         assert result.cost_access_denied is True
@@ -158,7 +162,7 @@ class TestValidateService:
         assert result.confidence_score > 0.7
         assert result.classification == "active"
 
-    @patch("dafm.relevance_engine.validator.create_client")
+    @patch("boto3.Session")
     def test_active_service_with_cost(self, mock_create):
         """Service with positive cost classified as active."""
         mock_ce = MagicMock()
@@ -173,12 +177,12 @@ class TestValidateService:
         mock_ct = MagicMock()
         mock_ct.lookup_events.return_value = {"Events": [{"EventId": str(i)} for i in range(30)]}
 
-        def create_side_effect(service, region, role_arn=None):
+        def create_side_effect(service, region_name=None, config=None):
             if service == "ce":
                 return mock_ce
             return mock_ct
 
-        mock_create.side_effect = create_side_effect
+        mock_create.return_value.client.side_effect = create_side_effect
 
         result = validate_service("glue", "us-east-1")
         assert result.cost_90d == pytest.approx(46.0)
@@ -186,7 +190,7 @@ class TestValidateService:
         assert result.confidence_score > 0.7
         assert result.classification == "active"
 
-    @patch("dafm.relevance_engine.validator.create_client")
+    @patch("boto3.Session")
     def test_dormant_service(self, mock_create):
         """Service with zero cost and few events classified as dormant."""
         mock_ce = MagicMock()
@@ -201,12 +205,12 @@ class TestValidateService:
         mock_ct = MagicMock()
         mock_ct.lookup_events.return_value = {"Events": [{"EventId": "1"}, {"EventId": "2"}]}
 
-        def create_side_effect(service, region, role_arn=None):
+        def create_side_effect(service, region_name=None, config=None):
             if service == "ce":
                 return mock_ce
             return mock_ct
 
-        mock_create.side_effect = create_side_effect
+        mock_create.return_value.client.side_effect = create_side_effect
 
         result = validate_service("neptune", "us-east-1")
         assert result.cost_90d == 0.0
