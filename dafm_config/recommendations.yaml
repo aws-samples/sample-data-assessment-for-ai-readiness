@@ -27,9 +27,11 @@ P1.7:
   action: "Add descriptions to 80%+ of Glue catalog tables and columns"
   aws_solutions:
     - service: "AWS Glue Data Catalog"
+      action: "Turn on automatic metadata ingestion, then add descriptions, glossary terms and metadata forms to assets (business context APIs) so agents can find them with SearchAssets"
+    - service: "AWS Glue Data Catalog"
       action: "Use UpdateTable API to add Description field to table parameters"
-    - service: "Amazon DataZone"
-      action: "Business glossary auto-populates catalog descriptions via metadata forms"
+    - service: "Amazon SageMaker Catalog (built on Amazon DataZone)"
+      action: "Use AI-generated business names and descriptions when you also need curation by project owners and governed access requests"
   partner_solutions: []
   effort: low
   estimated_days: 2
@@ -38,10 +40,10 @@ P2.1:
   criterion: "Business glossary exists"
   action: "Create a business glossary with terms, definitions, and ownership"
   aws_solutions:
-    - service: "Amazon DataZone"
-      action: "Create a DataZone domain and populate the business glossary"
     - service: "AWS Glue Data Catalog"
-      action: "Use table/column comments as lightweight glossary entries"
+      action: "Create a glossary and terms in the Data Catalog business context (CreateGlossary, CreateGlossaryTerm) and associate them with assets and columns"
+    - service: "Amazon SageMaker Catalog (built on Amazon DataZone)"
+      action: "Add a DataZone-backed glossary only if you also need project ownership and governed access requests; keep one glossary as the source of truth and check the two do not drift"
   partner_solutions: []
   effort: medium
   estimated_days: 7
@@ -62,8 +64,8 @@ P2.10:
   aws_solutions:
     - service: "AWS Lake Formation"
       action: "Use LF-Tags to create domain-based tag hierarchies"
-    - service: "Amazon DataZone"
-      action: "Create DataZone domains mapping to business units"
+    - service: "Amazon SageMaker Catalog (built on Amazon DataZone)"
+      action: "Create domains mapping to business units when project-based access governance is needed"
   partner_solutions: []
   effort: low
   estimated_days: 3
@@ -72,10 +74,10 @@ P3.1:
   criterion: "Source-to-consumption lineage"
   action: "Implement end-to-end lineage from source systems to consumption layer"
   aws_solutions:
-    - service: "Amazon DataZone"
-      action: "Enable lineage tracking for Glue jobs and Athena queries"
     - service: "AWS Glue"
-      action: "Activate lineage in Glue ETL job configurations"
+      action: "Run jobs on Glue 6.1 or later: every job sends OpenLineage lineage events to the Data Catalog for each table write"
+    - service: "Amazon SageMaker Catalog (built on Amazon DataZone)"
+      action: "View and share lineage for Glue jobs and Athena queries in the project catalog"
   partner_solutions: []
   effort: high
   estimated_days: 14
@@ -86,7 +88,7 @@ P4.1:
   aws_solutions:
     - service: "AWS Glue Data Quality"
       action: "Create DQDL rulesets attached to Glue tables"
-    - service: "Amazon DataZone"
+    - service: "Amazon SageMaker Catalog (built on Amazon DataZone)"
       action: "Attach quality rules as subscription requirements"
   partner_solutions: []
   effort: medium

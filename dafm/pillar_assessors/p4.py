@@ -2,6 +2,7 @@
 DAFM — Pillar 4: Data Quality, Contracts & Classification (18 criteria)
 """
 from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors import launch_signals as ls
 
 
 def assess_p4(region):
@@ -109,7 +110,13 @@ def assess_p4(region):
     sm = get_client("sagemaker", region)
     monitors = safe_call(lambda: sm.list_monitoring_schedules())
     has_monitor = monitors and "_error" not in monitors and len(monitors.get("MonitoringScheduleSummaries",[])) > 0
+    # SageMaker Model Monitor moved to maintenance (closed to new customers from 2026-07-30), so an
+    # account created since then cannot pass through it. AgentCore online evaluation scores live
+    # production traffic and is another way to pass.
+    online_evals = ls.agentcore_online_evaluations(get_client, region)
     criteria.append(make_criterion(18, "ML model outputs have trust scores",
-        has_monitor, f"SageMaker Model Monitor: {has_monitor}", 75))
+        bool(has_monitor) or online_evals.present,
+        f"SageMaker Model Monitor: {has_monitor} (in maintenance, closed to new customers); "
+        f"{online_evals.detail}", 75))
 
     return {"code": "P4", "name": "Data Quality, Contracts & Classification", "total": 18, "criteria": criteria}

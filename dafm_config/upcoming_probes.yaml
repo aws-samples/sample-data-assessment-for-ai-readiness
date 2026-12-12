@@ -1,0 +1,8 @@
+# Advisory probes for capabilities that are not yet generally available. Not scored.
+# Preview and unreleased launches are tracked outside DAFM, by a weekly watch that reports when a launch is
+# generally available, its read operation is in botocore, and its IAM read action is published. Only then is it
+# added here (status ga_pending_detection) or promoted straight into dafm/criteria_registry.py and
+# dafm_config/criteria_tags.yaml.
+# launch_status values: unreleased, beta, preview, ga_pending_detection. A plain ga entry must be promoted into the
+# registry instead.
+{}

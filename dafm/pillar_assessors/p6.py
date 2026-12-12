@@ -1,7 +1,53 @@
 """
 DAFM — Pillar 6: Observability & Audit (12 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import call_failed, get_client, make_criterion, safe_call
+from dafm.pillar_assessors import launch_signals as ls
+
+_MAX_PAGES = 10
+
+
+def system_tables_status(athena, emr):
+    """Report whether AWS system tables are enabled for query or job history.
+
+    Reads athena ListSystemTableStatuses (Items[].Enabled) and emr
+    GetSystemTablesConfiguration (Configurations[].Tables[].Status == ACTIVE).
+
+    Returns:
+        (enabled, errors): ``enabled`` lists the sources that report system tables
+        enabled; ``errors`` lists "<service> <Operation> failed: <code>" strings
+        for calls that failed.
+    """
+    enabled, errors = [], []
+
+    token, athena_on = None, False
+    for _ in range(_MAX_PAGES):
+        kwargs = {"NextToken": token} if token else {}
+        page = safe_call(lambda: athena.list_system_table_statuses(**kwargs))
+        if call_failed(page):
+            errors.append(f"athena ListSystemTableStatuses failed: {page.get('_code', 'unknown')}")
+            break
+        if any(i.get("Enabled") for i in page.get("Items", [])):
+            athena_on = True
+            break
+        token = page.get("NextToken")
+        if not token:
+            break
+    if athena_on:
+        enabled.append("Athena query history")
+
+    cfg = safe_call(lambda: emr.get_system_tables_configuration())
+    if call_failed(cfg):
+        errors.append(f"emr GetSystemTablesConfiguration failed: {cfg.get('_code', 'unknown')}")
+    else:
+        platforms = sorted({
+            c.get("Platform", "unknown") for c in cfg.get("Configurations", [])
+            if any(t.get("Status") == "ACTIVE" for t in c.get("Tables", []))
+        })
+        if platforms:
+            enabled.append(f"EMR job history ({', '.join(platforms)})")
+
+    return enabled, errors
 
 
 def assess_p6(region):
@@ -58,8 +104,25 @@ def assess_p6(region):
     athena = get_client("athena", region)
     wgs = safe_call(lambda: athena.list_work_groups())
     has_wgs = wgs and "_error" not in wgs and len(wgs.get("WorkGroups",[])) > 1
-    criteria.append(make_criterion(6, "Per-query cost attributable",
-        has_wgs, f"Athena workgroups for cost separation: {has_wgs}", 70))
+    # AWS system tables (job and query history queryable with SQL) are an
+    # additional way to pass P6.6 and P6.8. If no path passes and a system tables
+    # call failed, the result is UNDETERMINED rather than failed.
+    system_enabled, system_errors = system_tables_status(athena, get_client("emr", region))
+    system_text = (f"System tables enabled: {', '.join(system_enabled)}"
+                   if system_enabled else "System tables enabled: none")
+    if has_wgs:
+        criteria.append(make_criterion(6, "Per-query cost attributable",
+            True, f"Athena workgroups for cost separation: {has_wgs}", 70))
+    elif system_enabled:
+        criteria.append(make_criterion(6, "Per-query cost attributable",
+            True, f"Athena workgroups for cost separation: False; {system_text}", 70))
+    elif system_errors:
+        criteria.append(make_criterion(6, "Per-query cost attributable",
+            False, f"Athena workgroups for cost separation: False; {'; '.join(system_errors)}", 40,
+            undetermined=True))
+    else:
+        criteria.append(make_criterion(6, "Per-query cost attributable",
+            False, f"Athena workgroups for cost separation: False; {system_text}", 70))
 
     # P6.7 - Cost anomaly detection active
     ce = get_client("ce", "us-east-1")
@@ -69,9 +132,19 @@ def assess_p6(region):
         has_anomaly, f"Cost anomaly monitors: {has_anomaly}", 85))
 
     # P6.8 - Audit queryable with SQL (<5 min answer time)
-    criteria.append(make_criterion(8, "Audit queryable with SQL",
-        has_trail and has_wgs,
-        f"CloudTrail + Athena workgroups: {has_trail and has_wgs}", 65))
+    if has_trail and has_wgs:
+        criteria.append(make_criterion(8, "Audit queryable with SQL",
+            True, f"CloudTrail + Athena workgroups: {has_trail and has_wgs}", 65))
+    elif system_enabled:
+        criteria.append(make_criterion(8, "Audit queryable with SQL",
+            True, f"CloudTrail + Athena workgroups: False; {system_text}", 65))
+    elif system_errors:
+        criteria.append(make_criterion(8, "Audit queryable with SQL",
+            False, f"CloudTrail + Athena workgroups: False; {'; '.join(system_errors)}", 40,
+            undetermined=True))
+    else:
+        criteria.append(make_criterion(8, "Audit queryable with SQL",
+            False, f"CloudTrail + Athena workgroups: False; {system_text}", 65))
 
     # P6.9 - Machine access logged (not just humans)
     criteria.append(make_criterion(9, "Machine access logged",
@@ -85,12 +158,15 @@ def assess_p6(region):
     config = get_client("config", region)
     config_rules = safe_call(lambda: config.describe_config_rules())
     has_config = config_rules and "_error" not in config_rules and len(config_rules.get("ConfigRules",[])) > 0
+    # AWS Assurance collects audit evidence continuously; an environment is the signal.
+    assurance = ls.assurance_environments(get_client, region)
+    has_evidence_service = bool(has_config) or assurance.present
     criteria.append(make_criterion(11, "AWS Config / Audit Manager active",
-        has_config, f"Config rules: {has_config}", 80))
+        has_evidence_service, f"Config rules: {has_config}; {assurance.detail}", 80))
 
     # P6.12 - Regulatory evidence packs producible
     criteria.append(make_criterion(12, "Regulatory evidence packs producible",
-        has_config and has_trail,
-        f"Config + CloudTrail for evidence: {has_config and has_trail}", 60))
+        has_evidence_service and has_trail,
+        f"Config or Assurance + CloudTrail for evidence: {has_evidence_service and has_trail}", 60))
 
     return {"code": "P6", "name": "Observability & Audit", "total": 12, "criteria": criteria}

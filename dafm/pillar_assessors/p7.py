@@ -1,7 +1,44 @@
 """
-DAFM — Pillar 7: Real-Time, Freshness & Zero-ETL (15 criteria)
+DAFM Pillar 7: Real-Time, Freshness & Zero-ETL (16 criteria)
 """
-from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors._common import (
+    call_denied, call_failed, get_client, make_criterion, safe_call,
+)
+
+# Aurora PostgreSQL minimum versions that support embedded DuckDB analytics.
+_DUCKDB_MIN_VERSIONS = {17: 11, 18: 6}
+
+
+def aurora_pg_supports_embedded_duckdb(engine_version):
+    """True if an Aurora PostgreSQL engine version supports embedded DuckDB.
+
+    Supported from 17.11 and from 18.6; any later major version is assumed to
+    support it. Unparseable versions return False.
+    """
+    try:
+        major, minor = (int(x) for x in str(engine_version).split(".")[:2])
+    except ValueError:
+        return False
+    if major in _DUCKDB_MIN_VERSIONS:
+        return minor >= _DUCKDB_MIN_VERSIONS[major]
+    return major > max(_DUCKDB_MIN_VERSIONS)
+
+
+def _list_aurora_postgres_clusters(rds):
+    """Return (clusters, error_result). Read-only; follows pagination markers."""
+    clusters, marker = [], None
+    for _ in range(20):  # page guard
+        kwargs = {"Filters": [{"Name": "engine", "Values": ["aurora-postgresql"]}]}
+        if marker:
+            kwargs["Marker"] = marker
+        page = safe_call(lambda: rds.describe_db_clusters(**kwargs))
+        if call_failed(page):
+            return clusters, page
+        clusters.extend(page.get("DBClusters", []))
+        marker = page.get("Marker")
+        if not marker:
+            break
+    return clusters, None
 
 
 def assess_p7(region):
@@ -127,4 +164,26 @@ def assess_p7(region):
     criteria.append(make_criterion(15, "Vector embeddings refreshed on schedule",
         has_kb, f"Bedrock KB (embedding refresh): {has_kb}", 55))
 
-    return {"code": "P7", "name": "Real-Time, Freshness & Zero-ETL", "total": 15, "criteria": criteria}
+    # P7.16 - Live and lake data in one query (Aurora PostgreSQL embedded DuckDB).
+    # Detected by cluster engine version. Whether the feature is enabled on a
+    # cluster is not visible through the API, and the evidence says so.
+    clusters, err = _list_aurora_postgres_clusters(rds)
+    if err is not None:
+        reason = "access denied" if call_denied(err) else "call failed"
+        criteria.append(make_criterion(16, "Live and lake data in one query",
+            False, f"DescribeDBClusters {reason}: {err.get('_code', 'unknown')}",
+            30, undetermined=True))
+    else:
+        supported = [c for c in clusters
+                     if aurora_pg_supports_embedded_duckdb(c.get("EngineVersion"))]
+        if supported:
+            criteria.append(make_criterion(16, "Live and lake data in one query",
+                True, f"{len(supported)} of {len(clusters)} Aurora PostgreSQL clusters run a "
+                "version that supports embedded DuckDB (17.11+ or 18.6+). Whether the feature "
+                "is enabled is not visible through the API.", 55))
+        else:
+            criteria.append(make_criterion(16, "Live and lake data in one query",
+                False, f"Aurora PostgreSQL clusters found: {len(clusters)}; none at 17.11+ or 18.6+",
+                70))
+
+    return {"code": "P7", "name": "Real-Time, Freshness & Zero-ETL", "total": 16, "criteria": criteria}

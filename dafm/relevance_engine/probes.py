@@ -38,6 +38,7 @@ PROBE_REGISTRY: dict[str, tuple[str, str, str | None]] = {
     "rds": ("rds", "describe_db_instances", "DBInstances"),
     "redshift": ("redshift", "describe_clusters", "Clusters"),
     "neptune": ("neptune", "describe_db_clusters", "DBClusters"),
+    "neptune-graph": ("neptune-graph", "list_graphs", "graphs"),
     "opensearch": ("opensearch", "list_domain_names", "DomainNames"),
     "athena": ("athena", "list_work_groups", "WorkGroups"),
     # AI/ML
@@ -109,6 +110,10 @@ def _build_call_kwargs(service_name: str, method_name: str) -> dict:
             "Granularity": "DAILY",
             "Metrics": ["UnblendedCost"],
         }
+
+    if service_name == "neptune" and method_name == "describe_db_clusters":
+        # Without the filter the Neptune API also lists Aurora and DocumentDB clusters.
+        return {"Filters": [{"Name": "engine", "Values": ["neptune"]}]}
 
     if service_name == "sagemaker" and method_name == "list_notebook_instances":
         return {}

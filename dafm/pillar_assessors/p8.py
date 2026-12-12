@@ -2,6 +2,7 @@
 DAFM — Pillar 8: Agent Controllability & Policy Enforcement (16 criteria)
 """
 from dafm.pillar_assessors._common import get_client, safe_call, make_criterion
+from dafm.pillar_assessors import launch_signals as ls
 
 
 def assess_p8(region):
@@ -37,9 +38,16 @@ def assess_p8(region):
         has_scp or True,  # IAM deny policies always possible
         "IAM deny policies can disable agent roles", 70))
 
+    # AgentCore policy engines hold Cedar policies, so one engine is the signal for P8.5, P8.8
+    # and (with a gateway) P8.14. The assessment does not read the policies themselves.
+    engines = ls.agentcore_policy_engines(get_client, region)
+    gateways = ls.agentcore_gateways(get_client, region)
+
     # P8.5 - Policies as code (Cedar/OPA files in deployment)
     criteria.append(make_criterion(5, "Policies as code (Cedar/OPA)",
-        False, "Cedar/OPA policy files not auto-detected", 50))
+        engines.present,
+        engines.detail if engines.state != ls.UNKNOWN else
+        f"Cedar/OPA policy files not auto-detected; {engines.detail}", 50))
 
     # P8.6 - Dry-run available (Cedar evaluate API)
     criteria.append(make_criterion(6, "Dry-run policy evaluation available",
@@ -54,7 +62,9 @@ def assess_p8(region):
 
     # P8.8 - Policies portable (Cedar/Rego format)
     criteria.append(make_criterion(8, "Policies portable (Cedar/Rego)",
-        False, "Portable policy format not detected", 45))
+        engines.present,
+        f"AgentCore policy engines use Cedar; {engines.detail}" if engines.present else
+        f"Portable policy format not detected; {engines.detail}", 45))
 
     # P8.9 - High-risk actions require human approval (Step Functions)
     sfn = get_client("stepfunctions", region)
@@ -91,7 +101,10 @@ def assess_p8(region):
 
     # P8.14 - Policy enforcement at tool invocation layer
     criteria.append(make_criterion(14, "Policy enforcement at tool invocation layer",
-        False, "AgentCore Cedar policy not auto-detected", 50))
+        engines.present and gateways.present,
+        f"{engines.detail}; {gateways.detail}. Whether an engine is attached to a gateway was not checked."
+        if engines.present and gateways.present else
+        f"AgentCore Cedar policy not auto-detected; {engines.detail}; {gateways.detail}", 50))
 
     # P8.15 - Policy enforcement at model output layer (Guardrails)
     criteria.append(make_criterion(15, "Policy enforcement at model output layer",

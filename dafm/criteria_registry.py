@@ -1,7 +1,7 @@
 """
 DAFM Assessment Workbench — Criteria Registry
 
-Source of truth for all 142 DAFM criteria definitions. Each criterion is
+Source of truth for all 142+ DAFM criteria definitions. Each criterion is
 mapped to its pillar (P1–P9), index, human-readable name, scoring type
 (analog or binary), and the AWS services it depends on for assessment.
 
@@ -18,7 +18,7 @@ from dafm.models import CriterionDefinition, CriterionType
 
 
 # ---------------------------------------------------------------------------
-# P1: Agent Access & Discovery (21 criteria)
+# P1: Agent Access & Discovery (23 criteria)
 # ---------------------------------------------------------------------------
 _P1_CRITERIA = [
     CriterionDefinition(
@@ -147,11 +147,33 @@ _P1_CRITERIA = [
         criterion_type=CriterionType.BINARY,
         services=["lakeformation", "athena"],
     ),
+    CriterionDefinition(
+        pillar="P1", index=22,
+        name="Catalog-wide asset ingestion",
+        criterion_type=CriterionType.BINARY,
+        services=["glue"],
+        description=(
+            "Metadata from databases, warehouses, streams, and vector indexes is "
+            "ingested into the catalog agents search. Source: Glue Data Catalog "
+            "automatic metadata ingestion, GA 2026-11-29."
+        ),
+    ),
+    CriterionDefinition(
+        pillar="P1", index=23,
+        name="Third-party catalog discovery",
+        criterion_type=CriterionType.BINARY,
+        services=["glue"],
+        description=(
+            "Assets held in third-party catalogs are discoverable and queryable "
+            "from the catalog without copying data. Source: Glue Data Catalog "
+            "third-party catalog integrations, 2026-11-29."
+        ),
+    ),
 ]
 
 
 # ---------------------------------------------------------------------------
-# P2: Semantic Context & Retrieval (17 criteria)
+# P2: Semantic Context & Retrieval (19 criteria)
 # ---------------------------------------------------------------------------
 _P2_CRITERIA = [
     CriterionDefinition(
@@ -182,13 +204,13 @@ _P2_CRITERIA = [
         pillar="P2", index=5,
         name="Entity relationships defined",
         criterion_type=CriterionType.BINARY,
-        services=["neptune"],
+        services=["neptune", "neptune-graph"],
     ),
     CriterionDefinition(
         pillar="P2", index=6,
         name="Hierarchies modeled",
         criterion_type=CriterionType.BINARY,
-        services=["neptune"],
+        services=["neptune", "neptune-graph"],
     ),
     CriterionDefinition(
         pillar="P2", index=7,
@@ -200,7 +222,7 @@ _P2_CRITERIA = [
         pillar="P2", index=8,
         name="Relationships queryable",
         criterion_type=CriterionType.BINARY,
-        services=["neptune"],
+        services=["neptune", "neptune-graph"],
     ),
     CriterionDefinition(
         pillar="P2", index=9,
@@ -242,7 +264,7 @@ _P2_CRITERIA = [
         pillar="P2", index=15,
         name="GraphRAG available",
         criterion_type=CriterionType.BINARY,
-        services=["neptune", "bedrock-agent"],
+        services=["neptune", "neptune-graph", "bedrock-agent"],
     ),
     CriterionDefinition(
         pillar="P2", index=16,
@@ -255,6 +277,29 @@ _P2_CRITERIA = [
         name="Retrieval accuracy evaluated",
         criterion_type=CriterionType.BINARY,
         services=["bedrock-agent"],
+    ),
+    CriterionDefinition(
+        pillar="P2", index=18,
+        name="Semantic catalog search",
+        criterion_type=CriterionType.BINARY,
+        services=["glue"],
+        description=(
+            "Catalog assets carry business context (glossaries, custom metadata) "
+            "and are searchable by meaning. Source: Glue Data Catalog semantic "
+            "search, GA 2026-11-29."
+        ),
+    ),
+    CriterionDefinition(
+        pillar="P2", index=19,
+        name="Managed context graph for agents",
+        criterion_type=CriterionType.BINARY,
+        services=["context"],
+        description=(
+            "Agents get business definitions, calculations, and rules from a managed "
+            "context graph rather than prompt text. Detected as at least one AWS "
+            "Context agent context; the definitions it holds are not read. Source: "
+            "AWS Context, generally available 2026-12-01."
+        ),
     ),
 ]
 
@@ -466,7 +511,7 @@ _P4_CRITERIA = [
 
 
 # ---------------------------------------------------------------------------
-# P5: Access Control, Identity & Tenancy (17 criteria)
+# P5: Access Control, Identity & Tenancy (18 criteria)
 # ---------------------------------------------------------------------------
 _P5_CRITERIA = [
     CriterionDefinition(
@@ -571,6 +616,18 @@ _P5_CRITERIA = [
         criterion_type=CriterionType.BINARY,
         services=["cost-explorer"],
     ),
+    CriterionDefinition(
+        pillar="P5", index=18,
+        name="End-user identity through engines",
+        criterion_type=CriterionType.BINARY,
+        services=["lakeformation", "iam", "glue", "redshift"],
+        description=(
+            "Analytics jobs and queries carry the signed-in user's identity, "
+            "including IAM-federated users, so access control and CloudTrail see "
+            "the person rather than a shared role. Source: trusted identity "
+            "propagation for IAM federation, 2026-11-29."
+        ),
+    ),
 ]
 
 
@@ -654,7 +711,7 @@ _P6_CRITERIA = [
 
 
 # ---------------------------------------------------------------------------
-# P7: Real-Time, Freshness & Zero-ETL (15 criteria)
+# P7: Real-Time, Freshness & Zero-ETL (16 criteria)
 # ---------------------------------------------------------------------------
 _P7_CRITERIA = [
     CriterionDefinition(
@@ -746,6 +803,19 @@ _P7_CRITERIA = [
         name="Embedding refresh schedule",
         criterion_type=CriterionType.BINARY,
         services=["bedrock-agent"],
+    ),
+    CriterionDefinition(
+        pillar="P7", index=16,
+        name="Live and lake data in one query",
+        criterion_type=CriterionType.BINARY,
+        services=["rds"],
+        description=(
+            "Agents read live operational rows and lake history in one query from "
+            "the operational database, without reverse ETL. Detected as an Aurora "
+            "PostgreSQL cluster at a version that supports embedded DuckDB "
+            "analytics (17.11+ or 18.6+). Source: Aurora PostgreSQL embedded "
+            "DuckDB, 2026-09-30."
+        ),
     ),
 ]
 
@@ -933,7 +1003,7 @@ _P9_CRITERIA = [
 
 
 # ---------------------------------------------------------------------------
-# Combined registry: all 142 criteria in pillar order
+# Combined registry: all 142+ criteria in pillar order
 # ---------------------------------------------------------------------------
 CRITERIA_REGISTRY: list[CriterionDefinition] = (
     _P1_CRITERIA
@@ -1012,8 +1082,8 @@ PILLAR_NAMES: dict[str, str] = {
 
 #: Expected criterion counts per pillar
 PILLAR_CRITERIA_COUNTS: dict[str, int] = {
-    "P1": 21, "P2": 17, "P3": 14, "P4": 18,
-    "P5": 17, "P6": 12, "P7": 15, "P8": 16, "P9": 12,
+    "P1": 23, "P2": 18, "P3": 14, "P4": 18,
+    "P5": 18, "P6": 12, "P7": 16, "P8": 16, "P9": 12,
 }
 
 

@@ -31,12 +31,12 @@ quadrant:
   bubble_size: "criteria_count"
   bubble_color: "compliance_bearing"
 pillars:
-  P1: {name: "Agent Access & Discovery", count: 21, primary_vector: interoperable, secondary: [ai_only, open_framework]}
-  P2: {name: "Semantic Context & Retrieval", count: 17, primary_vector: relevance, secondary: [ai_only]}
+  P1: {name: "Agent Access & Discovery", count: 23, primary_vector: interoperable, secondary: [ai_only, open_framework]}
+  P2: {name: "Semantic Context & Retrieval", count: 18, primary_vector: relevance, secondary: [ai_only]}
   P3: {name: "Data Lineage & Provenance", count: 14, primary_vector: reliable, secondary: [governance]}
   P4: {name: "Data Quality, Contracts & Classification", count: 18, primary_vector: reliable, secondary: [governance]}
-  P5: {name: "Access Control, Identity & Tenancy", count: 17, primary_vector: fine_grained_access_control, secondary: [governance]}
+  P5: {name: "Access Control, Identity & Tenancy", count: 18, primary_vector: fine_grained_access_control, secondary: [governance]}
   P6: {name: "Observability & Audit", count: 12, primary_vector: governance, secondary: [reliable]}
-  P7: {name: "Real-Time, Freshness & Zero-ETL", count: 15, primary_vector: current, secondary: [interoperable]}
+  P7: {name: "Real-Time, Freshness & Zero-ETL", count: 16, primary_vector: current, secondary: [interoperable]}
   P8: {name: "Agent Controllability & Policy", count: 16, primary_vector: controllable, secondary: [governance, ai_only]}
   P9: {name: "Decision Lineage & Explainability", count: 12, primary_vector: controllable, secondary: [ai_only, reliable]}
