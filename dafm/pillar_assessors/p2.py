@@ -70,7 +70,9 @@ def assess_p2(region):
 
     # P2.5 - Entity relationships formally defined
     neptune = get_client("neptune", region)
-    neptune_clusters = safe_call(lambda: neptune.describe_db_clusters())
+    # The Neptune API also returns Aurora and DocumentDB clusters unless the engine is filtered.
+    neptune_clusters = safe_call(lambda: neptune.describe_db_clusters(
+        Filters=[{"Name": "engine", "Values": ["neptune"]}]))
     has_neptune = neptune_clusters and "_error" not in neptune_clusters and len(neptune_clusters.get("DBClusters",[])) > 0
     # Neptune Analytics graphs (GraphRAG, Graph Sessions) are a separate API from Neptune Database.
     graphs = ls.neptune_analytics_graphs(get_client, region)

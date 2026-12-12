@@ -241,3 +241,26 @@ class TestNeptuneAnalytics:
         assert "neptune-graph" in PROBE_REGISTRY
         for index in (5, 6, 8, 15):
             assert "neptune-graph" in get_criterion("P2", index).services, index
+
+
+class TestNeptuneEngineFilter:
+    """neptune.describe_db_clusters also returns Aurora and DocumentDB clusters unless the engine is filtered.
+    Checked against a real account on 2026-12-11: two aurora-postgresql clusters came back and the graph
+    criteria passed with no Neptune resource in the account."""
+
+    def test_assessor_asks_for_neptune_clusters_only(self, monkeypatch):
+        neptune = _Stub({"describe_db_clusters": {"DBClusters": []}})
+        _router(monkeypatch, p2, neptune=neptune)
+        p2.assess_p2("us-east-1")
+        assert neptune.calls["describe_db_clusters"] == [{"Filters": [{"Name": "engine", "Values": ["neptune"]}]}]
+
+    def test_relevance_probe_asks_for_neptune_clusters_only(self):
+        from dafm.relevance_engine.probes import _build_call_kwargs
+        assert _build_call_kwargs("neptune", "describe_db_clusters") == {
+            "Filters": [{"Name": "engine", "Values": ["neptune"]}]}
+
+    def test_filter_is_accepted_by_the_sdk_model(self):
+        client = boto3.client("neptune", region_name="us-east-1",
+                              aws_access_key_id="x", aws_secret_access_key="x")
+        members = client.meta.service_model.operation_model("DescribeDBClusters").input_shape.members
+        assert "Filters" in members

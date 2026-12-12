@@ -111,6 +111,10 @@ def _build_call_kwargs(service_name: str, method_name: str) -> dict:
             "Metrics": ["UnblendedCost"],
         }
 
+    if service_name == "neptune" and method_name == "describe_db_clusters":
+        # Without the filter the Neptune API also lists Aurora and DocumentDB clusters.
+        return {"Filters": [{"Name": "engine", "Values": ["neptune"]}]}
+
     if service_name == "sagemaker" and method_name == "list_notebook_instances":
         return {}
 
